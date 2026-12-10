@@ -7,6 +7,8 @@ import json
 import sys
 from pathlib import Path
 
+from lxml import etree
+
 from . import __version__
 from .builder import to_xml
 from .correction import CorrectionError, new_correction
@@ -41,7 +43,18 @@ def _print_report(report: Report, out) -> None:
         print(f"          {f.message}", file=out)
 
 
+class UsageError(Exception):
+    """Bad arguments or unreadable input files (exit code 2)."""
+
+
+def _require_files(paths: list[str]) -> None:
+    for p in paths:
+        if not Path(p).is_file():
+            raise UsageError(f"file not found: {p}")
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
+    _require_files(args.prior + args.files)
     history = History.from_files([Path(p) for p in args.prior]) if args.prior else None
     reports = [
         validate(
@@ -65,11 +78,8 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
-    try:
-        msg = load_input(args.input, transactions_csv=args.transactions)
-    except (InputError, KeyError, ValueError) as exc:
-        print(f"error: invalid input: {exc}", file=sys.stderr)
-        return 2
+    _require_files([args.input] + ([args.transactions] if args.transactions else []))
+    msg = load_input(args.input, transactions_csv=args.transactions)
     xml = to_xml(msg)
     if args.output == "-":
         sys.stdout.buffer.write(xml)
@@ -84,11 +94,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_correction(args: argparse.Namespace) -> int:
-    try:
-        xml = new_correction(args.prior, args.doc_ref_id, delete=args.delete)
-    except CorrectionError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+    _require_files([args.prior])
+    xml = new_correction(args.prior, args.doc_ref_id, delete=args.delete)
     if args.output == "-":
         sys.stdout.buffer.write(xml)
     else:
@@ -141,6 +148,8 @@ def _cmd_rules(args: argparse.Namespace) -> int:
             flags.append(f"{r.scope} only")
         if r.needs_history:
             flags.append("needs --prior")
+        if r.domestic_severity:
+            flags.append(f"{r.domestic_severity} in domestic context")
         extra = f" ({', '.join(flags)})" if flags else ""
         print(f"{r.id} [{r.severity}]{extra}: {r.title}\n    ref: {r.reference}")
     return 0
@@ -150,6 +159,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="carfkit",
         description="Build and validate OECD CARF (DAC8) XML v1.5 files. " + DISCLAIMER,
+        epilog="exit codes: 0 = OK (valid), 1 = validation errors (or warnings with --strict), "
+        "2 = usage, input or file errors, 3 = CARF XSD not available",
     )
     p.add_argument("--version", action="version", version=f"carfkit {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
@@ -215,6 +226,19 @@ def main(argv: list[str] | None = None) -> int:
     except SchemaError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 3
+    except InputError as exc:
+        print(f"error: invalid input: {exc}", file=sys.stderr)
+        return 2
+    except (UsageError, CorrectionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except etree.XMLSyntaxError as exc:
+        print(f"error: cannot parse XML: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        where = f"{exc.filename}: " if exc.filename else ""
+        print(f"error: {where}{exc.strerror or exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":  # pragma: no cover
