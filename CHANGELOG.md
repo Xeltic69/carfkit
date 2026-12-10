@@ -3,6 +3,34 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- XML -> model parser: `carfkit.parse_xml()` / `from_element()` read any CARF XML
+  v1.5 message into the `CARFMessage` model. Content the model does not carry
+  (`Nationality`, `CorrMessageRefId`, unknown elements/attributes,
+  `RelevantTransactions` without a category) is reported in a `notes` list with
+  its XPath instead of being lost silently; missing required elements and
+  unconvertible values raise `ParseError` with the XPath.
+- `carfkit to-json file.xml -o file.json [--transactions tx.csv]` and
+  `carfkit.message_to_dict()` / `write_transactions_csv()`: existing XML -> the
+  editable JSON (+CSV) input layout; `carfkit build` reproduces the message.
+- `carfkit new-correction --json`: write the correction as JSON to edit the
+  corrected values, then `carfkit build` it (closes the "corrections only at XML
+  level" limitation).
+- Builder/models: `xnlNameType` of FirstName, MiddleName, NamePrefix and LastName
+  (`PersonName.first_name_type`, `middle_name_types`, `name_prefix_type`,
+  `last_name_type`) and `nameType` of organisation names (`OrganisationName`);
+  both were defined in `CARFXML_v1.5.xsd` but could not be produced.
+- JSON input: several CARFBody elements per message (`"bodies": [...]`), and
+  `message.version`.
+
+### Fixed
+- JSON input: a timestamp ending in `Z` was rejected on Python 3.10.
+- JSON input: duplicate explicit user `ref`s are an error (CSV rows went to the
+  last user with that ref); `users` given with `"rcasp": null` are an error instead
+  of being dropped silently.
+
 ## [0.2.1] - 2026-12-10
 
 ### Fixed

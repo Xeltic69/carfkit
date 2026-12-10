@@ -1,4 +1,4 @@
-"""Command line interface: ``carfkit validate | build | new-correction | schema | rules``."""
+"""Command line interface: ``carfkit validate | build | to-json | new-correction | ...``."""
 
 from __future__ import annotations
 
@@ -14,9 +14,11 @@ from lxml import etree
 from . import __version__
 from .builder import to_xml
 from .correction import CorrectionError, new_correction
+from .export import message_to_dict, write_transactions_csv
 from .formats import to_github_annotations, to_sarif
 from .history import History
 from .inputs import InputError, load_input
+from .parse import ParseError, parse_xml
 from .rules import RULES
 from .schema import (
     OFFICIAL_PAGE_URL,
@@ -159,9 +161,41 @@ def _cmd_build(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _write_json(msg, output: str, transactions: str | None) -> None:
+    """Write ``msg`` in the JSON input layout (+ optional transactions CSV)."""
+    if transactions:
+        rows = write_transactions_csv(msg, transactions)
+        print(f"wrote {transactions}: {rows} transaction row(s)", file=sys.stderr)
+    text = json.dumps(
+        message_to_dict(msg, inline_transactions=not transactions), indent=2, ensure_ascii=False
+    )
+    if output == "-":
+        sys.stdout.write(text + "\n")
+    else:
+        with open(output, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text + "\n")
+
+
+def _cmd_to_json(args: argparse.Namespace) -> int:
+    _require_files([args.input])
+    notes: list[str] = []
+    msg = parse_xml(args.input, notes)
+    for note in notes:
+        print(f"note: {note}", file=sys.stderr)
+    _write_json(msg, args.output, args.transactions)
+    if args.output != "-":
+        print(f"wrote {args.output}; rebuild with: carfkit build {args.output}", file=sys.stderr)
+    return 0
+
+
 def _cmd_correction(args: argparse.Namespace) -> int:
     _require_files([args.prior])
     xml = new_correction(args.prior, args.doc_ref_id, delete=args.delete)
+    if args.json:
+        _write_json(parse_xml(xml), args.output, None)
+        if args.output != "-":
+            print(f"wrote {args.output}: edit it, then carfkit build it", file=sys.stderr)
+        return 0
     if args.output == "-":
         sys.stdout.buffer.write(xml)
     else:
@@ -276,13 +310,28 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--schema-dir", help="directory with the verified CARF XSD files")
     b.set_defaults(func=_cmd_build)
 
+    j = sub.add_parser(
+        "to-json",
+        help="convert CARF XML into the editable JSON (+CSV) input layout of 'build'",
+        description="Convert a CARF XML message into the JSON input layout "
+        "(docs/input-format.md). 'carfkit build' turns it back into the same XML. "
+        "Content outside the layout (Nationality, CorrMessageRefId) is reported on stderr.",
+    )
+    j.add_argument("input", help="CARF XML file")
+    j.add_argument("-o", "--output", required=True, help="output JSON file or - for stdout")
+    j.add_argument("--transactions", help="write transactions to this CSV instead of inline")
+    j.set_defaults(func=_cmd_to_json)
+
     c = sub.add_parser(
         "new-correction", help="create a CARF702 correction/deletion of records in a prior message"
     )
     c.add_argument("prior", help="latest message that contains the records")
     c.add_argument("--doc-ref-id", action="append", required=True, help="DocRefId to correct")
     c.add_argument("--delete", action="store_true", help="delete (OECD3) instead of correct")
-    c.add_argument("-o", "--output", required=True, help="output XML file or - for stdout")
+    c.add_argument("-o", "--output", required=True, help="output file or - for stdout")
+    c.add_argument(
+        "--json", action="store_true", help="write the JSON input layout instead of XML, to edit"
+    )
     c.set_defaults(func=_cmd_correction)
 
     s = sub.add_parser("schema", help="download/install/check the official CARF XSD v1.5")
@@ -321,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as exc:
         print(f"error: invalid input: {exc}", file=sys.stderr)
         return 2
-    except (UsageError, CorrectionError) as exc:
+    except (UsageError, CorrectionError, ParseError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except etree.XMLSyntaxError as exc:

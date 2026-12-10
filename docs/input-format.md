@@ -18,6 +18,7 @@ XSD validation after the build reports wrong codes.
 | `message_ref_id` | no | default: sending country + year + receiving country + random hex |
 | `timestamp` | no | ISO date-time; default: now |
 | `sending_entity_in`, `warning`, `contact` | no | strings |
+| `version` | no | `version` attribute of `CARF_OECD`; default `"1.5"`, `null` = none |
 | `test` | no | `true` = default DocTypeIndic `OECD11` instead of `OECD1` |
 
 ## `rcasp`
@@ -26,9 +27,16 @@ XSD validation after the build reports wrong codes.
 optional `other_nexus: {"nexus": "...", "res_country_code": "..."}`, and the DocSpec
 keys below. Use `"rcasp": null` for an international nil report without CARFBody.
 
+## `bodies[]` (several CARFBody elements)
+
+Instead of top-level `rcasp` + `users`, a message with several CARFBody elements
+uses `"bodies": [{"rcasp": {...}, "users": [...]}, ...]`. User `ref`s must then be
+given explicitly and be unique across all bodies (the CSV `user_ref` refers to them).
+`carfkit to-json` writes this form for XML files with more than one CARFBody.
+
 ## `users[]`
 
-`ref` (used by the CSV), `entity` or `individual`, optional `controlling_persons`
+`ref` (used by the CSV; unique; default: the array index), `entity` or `individual`, optional `controlling_persons`
 (`[{"types": ["CARF801"], "individual": {...}}]`, entities only), optional
 `transactions` (same keys as the CSV columns), DocSpec keys.
 
@@ -40,11 +48,15 @@ year + random hex), `corr_doc_ref_id`.
 ## Parties
 
 Organisation: `res_country_code` or `res_country_codes`, `tin` or `tins`, `name` or
-`names`, `address` or `addresses`, optional `ins` (`{"value", "issued_by", "in_type"}`,
+`names` (each a string, or `{"value", "name_type"}` for the `nameType` attribute
+`OECD201`-`OECD208`), `address` or `addresses`, optional `ins` (`{"value", "issued_by", "in_type"}`,
 `in_type` = LEI/EIN/BRN/Other) and `iins`.
 
 Person: `res_country_code(s)`, `tin(s)`, `names` (`[{"first_name", "last_name",
-"middle_names", "titles", "name_type", ...}]`) or `first_name` + `last_name`,
+"middle_names", "titles", "name_type", ...}]`) or `first_name` + `last_name`. The
+free-text `xnlNameType` attributes go into `first_name_type`, `last_name_type`,
+`name_prefix_type` and `middle_name_types` (a list parallel to `middle_names`,
+`null` for no attribute);
 `address(es)`, `birth_date`, optional `birth_place` (`{"city", "country_code"}` or
 `former_country_name`), `iins`.
 
@@ -73,3 +85,11 @@ Address: `country_code`, `city` (required), `street`, `building_identifier`,
 Each row is one aggregated line. Rows with the same user, asset and category are
 written into one `RelevantTransactions` element (the XSD allows one category per
 element); different categories of the same asset become separate elements.
+
+## From existing XML: `carfkit to-json`
+
+`carfkit to-json file.xml -o file.json [--transactions tx.csv]` writes any CARF XML
+message in this layout, with every DocSpec value and the MessageRefId filled in, so
+`carfkit build file.json` reproduces the message. Amounts and units are written as
+strings to keep every digit. Elements outside the layout (`Nationality`,
+`CorrMessageRefId`, which the user guide says not to provide) are reported on stderr.

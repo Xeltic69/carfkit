@@ -5,6 +5,7 @@ Not tax or legal advice. National authorities may add rules on top of the OECD s
 
 from .builder import to_xml
 from .correction import new_correction
+from .export import message_to_dict, write_transactions_csv
 from .history import History
 from .models import (
     RCASP,
@@ -19,15 +20,17 @@ from .models import (
     IdentificationNumber,
     MessageSpec,
     Organisation,
+    OrganisationName,
     Person,
     PersonName,
     Transaction,
     new_doc_ref_id,
     new_message_ref_id,
 )
+from .parse import ParseError, from_element, parse_xml
 from .validate import Report, validate
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = [
     "RCASP",
@@ -43,14 +46,20 @@ __all__ = [
     "IdentificationNumber",
     "MessageSpec",
     "Organisation",
+    "OrganisationName",
+    "ParseError",
     "Person",
     "PersonName",
     "Report",
     "Transaction",
     "__version__",
+    "from_element",
+    "message_to_dict",
     "new_correction",
     "new_doc_ref_id",
     "new_message_ref_id",
+    "parse_xml",
     "to_xml",
     "validate",
+    "write_transactions_csv",
 ]

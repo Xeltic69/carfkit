@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.2.1).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.3.0).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -84,8 +84,15 @@ carfkit validate --strict report.xml          # warnings fail too
 carfkit validate --context exchange file.xml  # CA-to-CA exchange rules
 carfkit validate --env production file.xml    # reject OECD10-13 test codes
 
+# existing XML -> editable JSON (+CSV) input layout, and back
+carfkit to-json report.xml -o report.json [--transactions tx.csv]
+carfkit build report.json -o same-report.xml
+
 # correct or delete records of an earlier message
 carfkit new-correction report.xml --doc-ref-id DE2026USER-0002 -o correction.xml
+carfkit new-correction report.xml --doc-ref-id DE2026USER-0002 --json -o correction.json
+#   ... edit the corrected values in correction.json, then:
+carfkit build correction.json -o correction.xml
 carfkit new-correction report.xml --doc-ref-id DE2026RCASP-0001 --delete -o delete.xml
 
 # cross-message checks (DocRefId reuse, unknown/stale CorrDocRefId, resend, ...)
@@ -99,7 +106,7 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.2.1`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.0`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
@@ -177,6 +184,10 @@ report = ck.validate(xml)  # or ck.validate("file.xml", history=ck.History.from_
 print(report.ok, [f.to_dict() for f in report.findings])
 ```
 
+Reading existing files: `ck.parse_xml("file.xml", notes)` returns the same
+`CARFMessage` model (content outside the model, such as `Nationality`, is listed in
+`notes`), and `ck.message_to_dict(msg)` gives the JSON input layout.
+
 See [`examples/library_usage.py`](examples/library_usage.py) and the input layout in
 [`docs/input-format.md`](docs/input-format.md).
 
@@ -225,8 +236,12 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
 
 ## Limitations and documented assumptions
 
-- No XML -> model parser yet; corrections are produced at XML level
-  (`new-correction` copies records; you edit corrected content yourself).
+- XML -> model parsing (`parse_xml`, `to-json`) covers every element and attribute
+  of `CARFXML_v1.5.xsd` except `Nationality` and `CorrMessageRefId` (the user guide
+  says not to provide them; they are dropped with a note) and `RelevantTransactions`
+  without a category. Rebuilding writes amounts with two decimals, units with at
+  most six, and merges `RelevantTransactions` of the same asset and category; it
+  needs `MessageRefId`, `City` etc. present (schema-invalid files may not convert).
 - National add-ons (e.g. France DGFiP's stricter XSD, Liechtenstein's
   additional specification, German BZSt transmission rules) are not implemented.
 - TIN format/checksum validation (OECD 90000-90002, "reserved for future use") is
@@ -272,6 +287,13 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
   confirmed these are genuine deviations from the OECD user guide (the files are
   synthetic parser fixtures, not real reports). Since v0.1.1 the identifier findings
   are warnings in the default domestic context and errors with `--context exchange`.
+- **XML -> JSON -> XML round trip (v0.3.0):** `to-json` + `build` reproduce the
+  original message exactly (exclusive C14N, whitespace ignored) for 50 of the 57
+  golden vectors, the realistic report, and all 15 parseable HMRC CARF test files
+  (incl. the 10 MB file); the 7 other vectors differ only where intended (dropped
+  `Nationality`/`CorrMessageRefId`, 2-decimal amounts, merged or split
+  `RelevantTransactions`) or are not convertible (missing `City`); 2 HMRC files are
+  not CARF XML and 1 lacks `MessageRefId` (clean error, exit 2).
 - **Robustness:** seeded mutation fuzzing (deleted, duplicated, moved and
   re-typed elements, wrong attributes, `NaN`/`Infinity`/garbage text, run with and
   without XSD, both contexts, with and without `--prior`) is part of the test suite

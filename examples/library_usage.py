@@ -57,3 +57,11 @@ correction = ck.new_correction(xml, [user.doc_spec.doc_ref_id])
 history = ck.History()
 history.add(etree.fromstring(xml))
 print("correction valid:", ck.validate(correction, history=history).ok)
+
+# Edit the corrected record through the model: parse the correction, change a value,
+# serialise again. Dropped content (if any) is listed in `notes`.
+notes: list[str] = []
+parsed = ck.parse_xml(correction, notes)
+parsed.bodies[0].users[0].transactions[0].amount = Decimal("1500.00")
+edited = ck.to_xml(parsed)
+print("edited correction valid:", ck.validate(edited, history=history).ok, notes)
