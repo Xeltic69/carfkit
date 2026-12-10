@@ -19,7 +19,7 @@ from __future__ import annotations
 import csv
 import json
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -60,86 +60,227 @@ CSV_COLUMNS = (
 
 
 class InputError(ValueError):
-    pass
+    """Invalid input; the message starts with the JSON path or CSV location."""
 
 
-def _list(d: dict, plural: str, singular: str) -> list:
-    if plural in d:
-        v = d[plural]
-        return v if isinstance(v, list) else [v]
-    return [d[singular]] if singular in d else []
-
-
-def _tin(v: Any) -> TIN:
-    if isinstance(v, str):
-        return TIN.notin() if v == "NOTIN" else TIN(v)
-    return TIN(v["value"], v.get("issued_by"), v.get("unknown"))
-
-
-def _ident(v: Any) -> IdentificationNumber:
-    if isinstance(v, str):
-        return IdentificationNumber(v)
-    return IdentificationNumber(v["value"], v.get("issued_by"), v.get("in_type"))
-
-
-def _address(v: dict) -> Address:
-    return Address(**v)
-
-
-def _name(v: dict) -> PersonName:
-    return PersonName(**v)
-
-
-def _person(d: dict) -> Person:
-    names = [_name(n) for n in d.get("names", [])]
-    if not names and "first_name" in d:
-        names = [PersonName(d["first_name"], d["last_name"])]
-    bp = d.get("birth_place")
-    return Person(
-        res_country_codes=_list(d, "res_country_codes", "res_country_code"),
-        tins=[_tin(t) for t in _list(d, "tins", "tin")],
-        names=names,
-        addresses=[_address(a) for a in _list(d, "addresses", "address")],
-        birth_date=date.fromisoformat(d["birth_date"]),
-        birth_place=BirthPlace(**bp) if bp else None,
-        iins=[_ident(i) for i in d.get("iins", [])],
+def _type(v: Any) -> str:
+    return {dict: "object", list: "array", str: "string", bool: "boolean"}.get(
+        type(v),
+        "null" if v is None else "number" if isinstance(v, (int, float)) else type(v).__name__,
     )
 
 
-def _organisation(d: dict) -> Organisation:
+def _obj(v: Any, path: str) -> dict:
+    if not isinstance(v, dict):
+        raise InputError(f"{path}: expected an object, got {_type(v)}")
+    return v
+
+
+def _str(d: dict, key: str, path: str, *, required: bool = False) -> str | None:
+    v = d.get(key)
+    if v is None or v == "":
+        if required:
+            raise InputError(f"{path}.{key}: required string is missing")
+        return None
+    if not isinstance(v, str):
+        raise InputError(f"{path}.{key}: expected a string, got {_type(v)}")
+    return v
+
+
+def _items(d: dict, plural: str, singular: str, path: str) -> list[tuple[Any, str]]:
+    """Accept ``plural`` (array, or a single value) or ``singular``; return (value, path)."""
+    if d.get(plural) is not None:
+        v = d[plural]
+        if isinstance(v, list):
+            return [(x, f"{path}.{plural}[{i}]") for i, x in enumerate(v)]
+        return [(v, f"{path}.{plural}")]
+    if d.get(singular) is not None:
+        return [(d[singular], f"{path}.{singular}")]
+    return []
+
+
+def _strs(d: dict, plural: str, singular: str, path: str) -> list[str]:
+    out = []
+    for v, p in _items(d, plural, singular, path):
+        if not isinstance(v, str):
+            raise InputError(f"{p}: expected a string, got {_type(v)}")
+        out.append(v)
+    return out
+
+
+def _date(d: dict, key: str, path: str) -> date:
+    s = _str(d, key, path, required=True)
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        raise InputError(f"{path}.{key}: '{s}' is not a date (YYYY-MM-DD)") from None
+
+
+def _decimal(d: dict, key: str, path: str) -> Decimal:
+    v = d.get(key)
+    if v is None or v == "":
+        raise InputError(f"{path}.{key}: required number is missing")
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        raise InputError(f"{path}.{key}: expected a number, got {_type(v)}")
+    try:
+        result = Decimal(str(v).strip())
+    except InvalidOperation:
+        raise InputError(f"{path}.{key}: '{v}' is not a number") from None
+    if not result.is_finite():
+        raise InputError(f"{path}.{key}: '{v}' is not a finite number")
+    return result
+
+
+def _int(d: dict, key: str, path: str) -> int | None:
+    v = d.get(key)
+    if v is None or v == "":
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, str)):
+        raise InputError(f"{path}.{key}: expected an integer, got {_type(v)}")
+    try:
+        return int(str(v).strip())
+    except ValueError:
+        raise InputError(f"{path}.{key}: '{v}' is not an integer") from None
+
+
+def _kwargs(
+    v: Any,
+    path: str,
+    required: tuple[str, ...],
+    strings: tuple[str, ...],
+    lists: tuple[str, ...] = (),
+) -> dict:
+    d = _obj(v, path)
+    unknown = set(d) - set(required) - set(strings) - set(lists)
+    if unknown:
+        raise InputError(f"{path}: unknown key(s) {sorted(unknown)}")
+    out: dict[str, Any] = {}
+    for k in required:
+        out[k] = _str(d, k, path, required=True)
+    for k in strings:
+        if (s := _str(d, k, path)) is not None:
+            out[k] = s
+    for k in lists:
+        if d.get(k) is not None:
+            out[k] = _strs(d, k, k, path)
+    return out
+
+
+def _tin(v: Any, path: str) -> TIN:
+    if isinstance(v, str):
+        return TIN.notin() if v == "NOTIN" else TIN(v)
+    d = _obj(v, path)
+    unknown = d.get("unknown")
+    if unknown is not None and not isinstance(unknown, bool):
+        raise InputError(f"{path}.unknown: expected a boolean, got {_type(unknown)}")
+    return TIN(_str(d, "value", path, required=True), _str(d, "issued_by", path), unknown)
+
+
+def _ident(v: Any, path: str) -> IdentificationNumber:
+    if isinstance(v, str):
+        return IdentificationNumber(v)
+    d = _obj(v, path)
+    return IdentificationNumber(
+        _str(d, "value", path, required=True), _str(d, "issued_by", path), _str(d, "in_type", path)
+    )
+
+
+ADDRESS_KEYS = (
+    "street",
+    "building_identifier",
+    "suite_identifier",
+    "floor_identifier",
+    "district_name",
+    "pob",
+    "post_code",
+    "country_subentity",
+    "additional_address_info",
+    "legal_address_type",
+)
+
+
+def _address(v: Any, path: str) -> Address:
+    return Address(**_kwargs(v, path, ("country_code", "city"), ADDRESS_KEYS))
+
+
+def _name(v: Any, path: str) -> PersonName:
+    return PersonName(
+        **_kwargs(
+            v,
+            path,
+            ("first_name", "last_name"),
+            ("preceding_title", "name_prefix", "general_suffix", "name_type"),
+            ("middle_names", "titles", "generation_identifiers", "suffixes"),
+        )
+    )
+
+
+def _person(v: Any, path: str) -> Person:
+    d = _obj(v, path)
+    names = [_name(n, p) for n, p in _items(d, "names", "name", path)]
+    if not names and d.get("first_name") is not None:
+        names = [
+            PersonName(
+                _str(d, "first_name", path, required=True),
+                _str(d, "last_name", path, required=True),
+            )
+        ]
+    bp = d.get("birth_place")
+    return Person(
+        res_country_codes=_strs(d, "res_country_codes", "res_country_code", path),
+        tins=[_tin(t, p) for t, p in _items(d, "tins", "tin", path)],
+        names=names,
+        addresses=[_address(a, p) for a, p in _items(d, "addresses", "address", path)],
+        birth_date=_date(d, "birth_date", path),
+        birth_place=BirthPlace(
+            **_kwargs(
+                bp,
+                f"{path}.birth_place",
+                ("city",),
+                ("country_code", "former_country_name", "city_subentity"),
+            )
+        )
+        if bp is not None
+        else None,
+        iins=[_ident(i, p) for i, p in _items(d, "iins", "iin", path)],
+    )
+
+
+def _organisation(v: Any, path: str) -> Organisation:
+    d = _obj(v, path)
     return Organisation(
-        res_country_codes=_list(d, "res_country_codes", "res_country_code"),
-        tins=[_tin(t) for t in _list(d, "tins", "tin")],
-        names=_list(d, "names", "name"),
-        addresses=[_address(a) for a in _list(d, "addresses", "address")],
-        ins=[_ident(i) for i in d.get("ins", [])],
-        iins=[_ident(i) for i in d.get("iins", [])],
+        res_country_codes=_strs(d, "res_country_codes", "res_country_code", path),
+        tins=[_tin(t, p) for t, p in _items(d, "tins", "tin", path)],
+        names=_strs(d, "names", "name", path),
+        addresses=[_address(a, p) for a, p in _items(d, "addresses", "address", path)],
+        ins=[_ident(i, p) for i, p in _items(d, "ins", "in", path)],
+        iins=[_ident(i, p) for i, p in _items(d, "iins", "iin", path)],
     )
 
 
 def _party(d: dict, where: str) -> Party:
-    if "individual" in d:
-        return _person(d["individual"])
-    if "entity" in d:
-        return _organisation(d["entity"])
+    if d.get("individual") is not None:
+        return _person(d["individual"], f"{where}.individual")
+    if d.get("entity") is not None:
+        return _organisation(d["entity"], f"{where}.entity")
     raise InputError(f"{where}: needs 'individual' or 'entity'")
 
 
-def _transaction(d: dict, where: str) -> Transaction:
+def _transaction(v: Any, where: str) -> Transaction:
+    d = _obj(v, where)
     cat = d.get("category")
     if cat not in CATEGORIES:
-        raise InputError(f"{where}: category must be one of {', '.join(CATEGORIES)}")
-    n = d.get("number_of_transactions")
+        raise InputError(f"{where}.category: must be one of {', '.join(CATEGORIES)}")
     return Transaction(
-        crypto_asset=str(d["crypto_asset"]),
+        crypto_asset=_str(d, "crypto_asset", where, required=True),
         category=cat,
-        amount=Decimal(str(d["amount"])),
-        currency=str(d["currency"]),
-        units=Decimal(str(d["units"])),
-        number_of_transactions=int(n) if n not in (None, "") else None,
-        exchange_type=d.get("exchange_type") or None,
-        transfer_type=d.get("transfer_type") or None,
-        alt_valuation=d.get("alt_valuation") or None,
+        amount=_decimal(d, "amount", where),
+        currency=_str(d, "currency", where, required=True),
+        units=_decimal(d, "units", where),
+        number_of_transactions=_int(d, "number_of_transactions", where),
+        exchange_type=_str(d, "exchange_type", where),
+        transfer_type=_str(d, "transfer_type", where),
+        alt_valuation=_str(d, "alt_valuation", where),
     )
 
 
@@ -154,64 +295,92 @@ def read_transactions_csv(path: str | Path) -> list[dict]:
         return [dict(row) for row in reader]
 
 
+def _array(d: dict, key: str, path: str) -> list[tuple[Any, str]]:
+    v = d.get(key)
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise InputError(f"{path}.{key}: expected an array, got {_type(v)}")
+    return [(x, f"{path}.{key}[{i}]") for i, x in enumerate(v)]
+
+
 def message_from_dict(
     data: dict, *, transactions_csv: str | Path | None = None, now: datetime | None = None
 ) -> CARFMessage:
-    """Convert the documented JSON layout into a :class:`CARFMessage`."""
-    m = data["message"]
-    tc, rc = m["transmitting_country"], m["receiving_country"]
-    rp = date.fromisoformat(m["reporting_period"])
-    mti = m.get("message_type_indic", "CARF701")
-    default_indic = "OECD11" if m.get("test") else "OECD1"
+    """Convert the documented JSON layout into a :class:`CARFMessage`.
+
+    Raises :class:`InputError` with the JSON path of the first problem.
+    """
+    data = _obj(data, "$")
+    m = _obj(data.get("message"), "$.message")
+    tc = _str(m, "transmitting_country", "$.message", required=True)
+    rc = _str(m, "receiving_country", "$.message", required=True)
+    rp = _date(m, "reporting_period", "$.message")
+    mti = _str(m, "message_type_indic", "$.message") or "CARF701"
+    default_indic = "OECD11" if m.get("test") is True else "OECD1"
+    ts_text = _str(m, "timestamp", "$.message")
+    try:
+        ts = datetime.fromisoformat(ts_text) if ts_text else (now or datetime.now())
+    except ValueError:
+        raise InputError(f"$.message.timestamp: '{ts_text}' is not an ISO date-time") from None
     spec = MessageSpec(
         transmitting_country=tc,
         receiving_country=rc,
-        message_ref_id=m.get("message_ref_id") or new_message_ref_id(tc, rp.year, rc),
+        message_ref_id=_str(m, "message_ref_id", "$.message")
+        or new_message_ref_id(tc, rp.year, rc),
         message_type_indic=mti,
         reporting_period=rp,
-        timestamp=datetime.fromisoformat(m["timestamp"])
-        if m.get("timestamp")
-        else (now or datetime.now()),
-        sending_entity_in=m.get("sending_entity_in"),
-        warning=m.get("warning"),
-        contact=m.get("contact"),
+        timestamp=ts,
+        sending_entity_in=_str(m, "sending_entity_in", "$.message"),
+        warning=_str(m, "warning", "$.message"),
+        contact=_str(m, "contact", "$.message"),
     )
 
-    def docspec(d: dict) -> DocSpec:
+    def docspec(d: dict, path: str) -> DocSpec:
         return DocSpec(
-            d.get("doc_type_indic", default_indic),
-            d.get("doc_ref_id") or new_doc_ref_id(tc, rp.year),
-            d.get("corr_doc_ref_id"),
+            _str(d, "doc_type_indic", path) or default_indic,
+            _str(d, "doc_ref_id", path) or new_doc_ref_id(tc, rp.year),
+            _str(d, "corr_doc_ref_id", path),
         )
 
-    r = data.get("rcasp")
-    if not r:  # international nil report (CARF703) without CARFBody
+    if data.get("rcasp") is None:  # international nil report (CARF703) without CARFBody
         return CARFMessage(spec, [])
+    r = _obj(data["rcasp"], "$.rcasp")
     on = r.get("other_nexus")
+    if on is not None:
+        on = _obj(on, "$.rcasp.other_nexus")
+        on = (
+            _str(on, "nexus", "$.rcasp.other_nexus", required=True),
+            _str(on, "res_country_code", "$.rcasp.other_nexus", required=True),
+        )
     rcasp = RCASP(
-        party=_party(r, "rcasp"),
-        doc_spec=docspec(r),
-        nexus=r.get("nexus"),
-        other_nexus=(on["nexus"], on["res_country_code"]) if on else None,
+        party=_party(r, "$.rcasp"),
+        doc_spec=docspec(r, "$.rcasp"),
+        nexus=_str(r, "nexus", "$.rcasp"),
+        other_nexus=on,
     )
     users: list[CryptoUser] = []
     by_ref: dict[str, CryptoUser] = {}
-    for i, u in enumerate(data.get("users", [])):
-        where = f"users[{i}]"
+    for i, (uv, where) in enumerate(_array(data, "users", "$")):
+        u = _obj(uv, where)
+        cps = []
+        for cv, cpath in _array(u, "controlling_persons", where):
+            cp = _obj(cv, cpath)
+            types = _strs(cp, "types", "type", cpath)
+            cps.append(
+                ControllingPerson(_person(cp.get("individual"), f"{cpath}.individual"), types)
+            )
         user = CryptoUser(
             party=_party(u, where),
-            doc_spec=docspec(u),
-            transactions=[
-                _transaction(t, f"{where}.transactions[{j}]")
-                for j, t in enumerate(u.get("transactions", []))
-            ],
-            controlling_persons=[
-                ControllingPerson(_person(cp["individual"]), list(cp["types"]))
-                for cp in u.get("controlling_persons", [])
-            ],
+            doc_spec=docspec(u, where),
+            transactions=[_transaction(t, p) for t, p in _array(u, "transactions", where)],
+            controlling_persons=cps,
         )
         users.append(user)
-        by_ref[str(u.get("ref", i))] = user
+        ref = u.get("ref", i)
+        if isinstance(ref, (dict, list, bool)):
+            raise InputError(f"{where}.ref: expected a string, got {_type(ref)}")
+        by_ref[str(ref)] = user
     if transactions_csv:
         for k, row in enumerate(read_transactions_csv(transactions_csv), start=2):
             user = by_ref.get(row["user_ref"])
@@ -222,6 +391,10 @@ def message_from_dict(
 
 
 def load_input(path: str | Path, *, transactions_csv: str | Path | None = None) -> CARFMessage:
+    """Load the JSON input file. Raises InputError (bad content) or OSError (file access)."""
     with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
+        try:
+            data = json.load(fh)
+        except json.JSONDecodeError as exc:
+            raise InputError(f"{path}: invalid JSON: {exc}") from None
     return message_from_dict(data, transactions_csv=transactions_csv)
