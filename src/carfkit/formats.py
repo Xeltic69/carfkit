@@ -33,7 +33,7 @@ def _workspace_path(source: str) -> str:
     """
     if source.startswith("<"):  # "<bytes>"
         return source
-    path = Path(source)
+    path = Path(source.replace("\\", "/"))
     if path.is_absolute():
         try:
             path = path.resolve().relative_to(Path(os.getcwd()).resolve())
