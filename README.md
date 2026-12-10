@@ -1,6 +1,10 @@
 # carfkit
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Xeltic69/carfkit?sort=semver)](https://github.com/Xeltic69/carfkit/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Language](https://img.shields.io/github/languages/top/Xeltic69/carfkit)
+[![Last commit](https://img.shields.io/github/last-commit/Xeltic69/carfkit)](https://github.com/Xeltic69/carfkit/commits/main)
 
 **Status: alpha (v0.4.0).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
