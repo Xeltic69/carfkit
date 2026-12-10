@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.1.0).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.1.1).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -77,7 +77,7 @@ Offline or behind a proxy: download the ZIP in a browser and run
 carfkit build examples/dac8_de_2026.json \
     --transactions examples/dac8_de_2026_transactions.csv -o report.xml
 
-# validate (human output; exit code 1 if there are errors)
+# validate (human output; exit code 1 if there are errors, see "Exit codes")
 carfkit validate report.xml
 carfkit validate --json report.xml            # machine-readable
 carfkit validate --strict report.xml          # warnings fail too
@@ -94,18 +94,30 @@ carfkit validate --prior report.xml correction.xml
 carfkit rules            # list all rules with IDs and references
 ```
 
-Example output (HMRC's `valid-carf.xml` parser fixture, which is schema-valid but
-does not follow the user-guide identifier structure):
+Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
+the exchange context. In the default domestic context the same file is `VALID`
+with the two identifier rules reported as 3 warnings, and PTY-009 does not run:
 
 ```
-valid-carf.xml: INVALID (3 errors, 0 warnings)
+valid-carf.xml: INVALID (4 errors, 0 warnings)
   ERROR   MSG-001 [OECD 50008] /CARF_OECD/MessageSpec/MessageRefId (line 12)
           MessageRefId 'MSG-2024-0001' should start with 'GB2024US' followed by a unique identifier
   ERROR   DOC-003 [OECD 80001] /CARF_OECD/CARFBody/RCASP/DocSpec (line 35)
           DocRefId 'DOC-RCASP-001' should start with 'GB2024' followed by a unique id
   ERROR   DOC-003 [OECD 80001] /CARF_OECD/CARFBody/CryptoUsers/DocSpec (line 77)
           DocRefId 'DOC-USER-001' should start with 'GB2024' followed by a unique id
+  ERROR   PTY-009 [OECD 60003] /CARF_OECD/CARFBody/CryptoUsers/UserID/Individual (line 43)
+          no ResCountryCode equals ReceivingCountry 'US'
 ```
+
+### Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | OK: file(s) valid (warnings allowed unless `--strict`); command succeeded |
+| 1 | validation errors (or warnings with `--strict`); for `build`: the built file is invalid |
+| 2 | usage, input or file errors: missing/unreadable file, malformed JSON/CSV/prior XML, wrong input types (message names the field path) |
+| 3 | the CARF XSD is not available and could not be downloaded |
 
 ## Library usage
 
@@ -186,7 +198,10 @@ See [`examples/library_usage.py`](examples/library_usage.py) and the input layou
 Rules that need earlier messages (marked "needs --prior") run only when you pass
 `--prior` / `history=`. Data-sorting rules 60003/60004/60006 compare residence with
 the ReceivingCountry and only make sense for competent-authority exchanges; they
-run only with `--context exchange`.
+run only with `--context exchange`. The MessageRefId/DocRefId composition rules
+(MSG-001, DOC-003) are stated in the user guide for exchanges between tax
+administrations; carfkit reports them as **errors** with `--context exchange` and as
+**warnings** in the default domestic context.
 
 ## Supported specifications
 
@@ -212,9 +227,10 @@ run only with `--context exchange`.
   for RCASP -> own tax administration reports. carfkit's examples use the
   reporting jurisdiction for both Transmitting and ReceivingCountry; check your
   national guidance.
-- `MessageRefId`/`DocRefId` structure (country + year [+ country] + unique id) is
-  enforced as an error, as stated in the user guide; some authorities may assign
-  their own formats.
+- `MessageRefId`/`DocRefId` structure (country + year [+ country] + unique id):
+  error in the exchange context, warning in the domestic context, because the user
+  guide states it for competent-authority exchanges and national authorities may
+  define their own formats for RCASP reports.
 - OtherNexus "equal or inferior" (60010) is implemented by comparing code numbers
   (CARF901 strongest ... CARF905); CARF906 is always allowed.
 - In XSD v1.5 one `RelevantTransactions` element holds one CryptoAsset and **one**
@@ -244,8 +260,10 @@ run only with `--context exchange`.
   issues in all 17 parseable files - mainly MessageRefId/DocRefId not following
   the user-guide structure (e.g. `MSG-2024-0001`, `DOC-USER-001`; MSG-001 17x,
   DOC-003), corrections without CorrDocRefId (DOC-005, 9x), missing Nexus
-  (RCP-001, 14x) and mixed DocTypeIndic (DOC-008/009). These are HMRC's synthetic
-  parser fixtures, so the findings are expected, not HMRC errors.
+  (RCP-001, 14x) and mixed DocTypeIndic (DOC-008/009). An independent review
+  confirmed these are genuine deviations from the OECD user guide (the files are
+  synthetic parser fixtures, not real reports). Since v0.1.1 the identifier findings
+  are warnings in the default domestic context and errors with `--context exchange`.
 - **Performance:** HMRC's 10.5 MB file (7,747 CryptoUsers records) validates in
   about 4.4 s (XSD + all rules) on a Windows laptop with Python 3.10.
 
