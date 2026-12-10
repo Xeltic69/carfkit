@@ -17,12 +17,14 @@ exchange_type,transfer_type,alt_valuation``.
 from __future__ import annotations
 
 import csv
+import difflib
 import io
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +66,44 @@ CSV_COLUMNS = (
 )
 
 
+#: Keys of each JSON object of the input layout (docs/input-format.md). Any other key
+#: is an error. ``input.schema.json`` lists the same keys (checked by the tests).
+DOCSPEC_KEYS = ("doc_type_indic", "doc_ref_id", "corr_doc_ref_id")
+TOP_KEYS = ("$schema", "message", "rcasp", "users", "bodies")
+MESSAGE_KEYS = (
+    "transmitting_country",
+    "receiving_country",
+    "reporting_period",
+    "message_type_indic",
+    "message_ref_id",
+    "timestamp",
+    "sending_entity_in",
+    "warning",
+    "contact",
+    "version",
+    "test",
+)
+BODY_KEYS = ("rcasp", "users")
+RCASP_KEYS = ("individual", "entity", "nexus", "other_nexus", *DOCSPEC_KEYS)
+USER_KEYS = ("ref", "individual", "entity", "controlling_persons", "transactions", *DOCSPEC_KEYS)
+TIN_KEYS = ("value", "issued_by", "unknown")
+IDENT_KEYS = ("value", "issued_by", "in_type")
+_PARTY_COMMON = (
+    "res_country_code",
+    "res_country_codes",
+    "tin",
+    "tins",
+    "name",
+    "names",
+    "address",
+    "addresses",
+    "iin",
+    "iins",
+)
+PERSON_KEYS = (*_PARTY_COMMON, "first_name", "last_name", "birth_date", "birth_place")
+ORGANISATION_KEYS = (*_PARTY_COMMON, "in", "ins")
+
+
 class InputError(ValueError):
     """Invalid input; the message starts with the JSON path or CSV location."""
 
@@ -100,10 +140,31 @@ def _type(v: Any) -> str:
     )
 
 
-def _obj(v: Any, path: str) -> dict:
+def _obj(v: Any, path: str, allowed: Collection[str] | None = None) -> dict:
+    """Return ``v`` if it is an object; with ``allowed``, reject any other key.
+
+    Unknown keys are errors rather than ignored: a misspelt optional key (e.g.
+    ``corr_doc_ref_id`` or ``test``) would otherwise be dropped silently and change
+    the report without any message.
+    """
     if not isinstance(v, dict):
         raise InputError(f"{path}: expected an object, got {_type(v)}")
+    if allowed is not None:
+        _check_keys(v, allowed, path)
     return v
+
+
+def _check_keys(d: dict, allowed: Collection[str], path: str) -> None:
+    unknown = [k for k in d if k not in allowed]
+    if not unknown:
+        return
+    hints = []
+    for k in unknown:
+        close = difflib.get_close_matches(str(k), [str(a) for a in allowed], n=1)
+        hints.append(f"'{k}' (did you mean '{close[0]}'?)" if close else f"'{k}'")
+    raise InputError(
+        f"{path}: unknown key(s) {', '.join(hints)}; allowed: {', '.join(sorted(allowed))}"
+    )
 
 
 def _str(d: dict, key: str, path: str, *, required: bool = False) -> str | None:
@@ -119,6 +180,8 @@ def _str(d: dict, key: str, path: str, *, required: bool = False) -> str | None:
 
 def _items(d: dict, plural: str, singular: str, path: str) -> list[tuple[Any, str]]:
     """Accept ``plural`` (array, or a single value) or ``singular``; return (value, path)."""
+    if plural != singular and d.get(plural) is not None and d.get(singular) is not None:
+        raise InputError(f"{path}: give either '{singular}' or '{plural}', not both")
     if d.get(plural) is not None:
         v = d[plural]
         if isinstance(v, list):
@@ -185,10 +248,7 @@ def _kwargs(
     strings: tuple[str, ...],
     lists: tuple[str, ...] = (),
 ) -> dict:
-    d = _obj(v, path)
-    unknown = set(d) - set(required) - set(strings) - set(lists)
-    if unknown:
-        raise InputError(f"{path}: unknown key(s) {sorted(unknown)}")
+    d = _obj(v, path, (*required, *strings, *lists))
     out: dict[str, Any] = {}
     for k in required:
         out[k] = _str(d, k, path, required=True)
@@ -204,7 +264,7 @@ def _kwargs(
 def _tin(v: Any, path: str) -> TIN:
     if isinstance(v, str):
         return TIN.notin() if v == "NOTIN" else TIN(v)
-    d = _obj(v, path)
+    d = _obj(v, path, TIN_KEYS)
     unknown = d.get("unknown")
     if unknown is not None and not isinstance(unknown, bool):
         raise InputError(f"{path}.unknown: expected a boolean, got {_type(unknown)}")
@@ -214,7 +274,7 @@ def _tin(v: Any, path: str) -> TIN:
 def _ident(v: Any, path: str) -> IdentificationNumber:
     if isinstance(v, str):
         return IdentificationNumber(v)
-    d = _obj(v, path)
+    d = _obj(v, path, IDENT_KEYS)
     return IdentificationNumber(
         _str(d, "value", path, required=True), _str(d, "issued_by", path), _str(d, "in_type", path)
     )
@@ -278,9 +338,11 @@ def _org_name(v: Any, path: str) -> str | OrganisationName:
 
 
 def _person(v: Any, path: str) -> Person:
-    d = _obj(v, path)
+    d = _obj(v, path, PERSON_KEYS)
     names = [_name(n, p) for n, p in _items(d, "names", "name", path)]
-    if not names and d.get("first_name") is not None:
+    if names and (d.get("first_name") is not None or d.get("last_name") is not None):
+        raise InputError(f"{path}: give either 'names' or 'first_name' + 'last_name', not both")
+    if not names and (d.get("first_name") is not None or d.get("last_name") is not None):
         names = [
             PersonName(
                 _str(d, "first_name", path, required=True),
@@ -309,7 +371,7 @@ def _person(v: Any, path: str) -> Person:
 
 
 def _organisation(v: Any, path: str) -> Organisation:
-    d = _obj(v, path)
+    d = _obj(v, path, ORGANISATION_KEYS)
     return Organisation(
         res_country_codes=_strs(d, "res_country_codes", "res_country_code", path),
         tins=[_tin(t, p) for t, p in _items(d, "tins", "tin", path)],
@@ -321,6 +383,8 @@ def _organisation(v: Any, path: str) -> Organisation:
 
 
 def _party(d: dict, where: str) -> Party:
+    if d.get("individual") is not None and d.get("entity") is not None:
+        raise InputError(f"{where}: give either 'individual' or 'entity', not both")
     if d.get("individual") is not None:
         return _person(d["individual"], f"{where}.individual")
     if d.get("entity") is not None:
@@ -329,7 +393,9 @@ def _party(d: dict, where: str) -> Party:
 
 
 def _transaction(v: Any, where: str) -> Transaction:
-    d = _obj(v, where)
+    # Inline transactions take the CSV columns too ("same keys as the CSV columns");
+    # an inline user_ref must match the user's ref (checked in _body).
+    d = _obj(v, where, CSV_COLUMNS)
     cat = d.get("category")
     if cat not in CATEGORIES:
         raise InputError(f"{where}.category: must be one of {', '.join(CATEGORIES)}")
@@ -363,11 +429,30 @@ def read_transactions_csv(path: str | Path) -> list[dict]:
         missing -= set(reader.fieldnames or [])
         if missing:
             raise InputError(f"{path}: missing CSV columns {sorted(missing)}")
+        # A misspelt optional column (e.g. "transfer_typ") would otherwise be ignored
+        # and its values dropped from every row. Unnamed columns (a trailing comma in
+        # the header) are allowed as long as their cells are empty.
+        unknown = [c for c in reader.fieldnames or [] if c and c not in CSV_COLUMNS]
+        if unknown:
+            hints = []
+            for c in unknown:
+                close = difflib.get_close_matches(c, CSV_COLUMNS, n=1)
+                hints.append(f"'{c}' (did you mean '{close[0]}'?)" if close else f"'{c}'")
+            raise InputError(
+                f"{path}: unknown CSV column(s) {', '.join(hints)}; allowed: "
+                + ", ".join(CSV_COLUMNS)
+            )
         rows = []
         for row in reader:
+            where = f"{path}: line {reader.line_num}"
+            if None in row:  # DictReader puts surplus fields under the key None
+                raise InputError(f"{where}: more fields than the header has columns")
+            if any(v for k, v in row.items() if not k):
+                raise InputError(f"{where}: value in a column without a header name")
+            row = {k: v for k, v in row.items() if k}
             # Python >= 3.11 csv accepts NUL; check every row on every version.
-            check_xml_chars(dict(row), f"{path}:{reader.line_num}")
-            rows.append(dict(row))
+            check_xml_chars(row, f"{path}:{reader.line_num}")
+            rows.append(row)
         return rows
     except csv.Error as exc:
         raise InputError(f"{path}: line {reader.line_num}: {exc}") from None
@@ -409,9 +494,11 @@ def message_from_dict(
 
     Raises :class:`InputError` with the JSON path of the first problem.
     """
-    data = _obj(data, "$")
+    data = _obj(data, "$", TOP_KEYS)
     check_xml_chars(data, "$")
-    m = _obj(data.get("message"), "$.message")
+    m = _obj(data.get("message"), "$.message", MESSAGE_KEYS)
+    if m.get("test") is not None and not isinstance(m["test"], bool):
+        raise InputError(f"$.message.test: expected a boolean, got {_type(m['test'])}")
     tc = _str(m, "transmitting_country", "$.message", required=True)
     rc = _str(m, "receiving_country", "$.message", required=True)
     rp = _date(m, "reporting_period", "$.message")
@@ -464,7 +551,7 @@ def message_from_dict(
         if data.get("rcasp") is not None or data.get("users") is not None:
             raise InputError("$: use either 'bodies' or 'rcasp'/'users', not both")
         bodies = [
-            _body(_obj(bv, where), where, docspec, by_ref, explicit)
+            _body(_obj(bv, where, BODY_KEYS), where, docspec, by_ref, explicit)
             for bv, where in _array(data, "bodies", "$")
         ]
     elif data.get("rcasp") is None:  # international nil report (CARF703) without CARFBody
@@ -496,10 +583,10 @@ def _body(
 ) -> CARFBody:
     """One CARFBody: ``rcasp`` + ``users`` of ``data`` (top level or a ``bodies[]`` item)."""
     where_r = "$.rcasp" if path == "$" else f"{path}.rcasp"
-    r = _obj(data.get("rcasp"), where_r)
+    r = _obj(data.get("rcasp"), where_r, RCASP_KEYS)
     on = r.get("other_nexus")
     if on is not None:
-        on = _obj(on, f"{where_r}.other_nexus")
+        on = _obj(on, f"{where_r}.other_nexus", ("nexus", "res_country_code"))
         on = (
             _str(on, "nexus", f"{where_r}.other_nexus", required=True),
             _str(on, "res_country_code", f"{where_r}.other_nexus", required=True),
@@ -512,10 +599,10 @@ def _body(
     )
     users: list[CryptoUser] = []
     for i, (uv, where) in enumerate(_array(data, "users", path)):
-        u = _obj(uv, where)
+        u = _obj(uv, where, USER_KEYS)
         cps = []
         for cv, cpath in _array(u, "controlling_persons", where):
-            cp = _obj(cv, cpath)
+            cp = _obj(cv, cpath, ("types", "type", "individual"))
             types = _strs(cp, "types", "type", cpath)
             cps.append(
                 ControllingPerson(_person(cp.get("individual"), f"{cpath}.individual"), types)
@@ -528,6 +615,14 @@ def _body(
         )
         users.append(user)
         ref = u.get("ref")
+        for tv, tpath in _array(u, "transactions", where):
+            tref = tv.get("user_ref")
+            if tref not in (None, "") and (ref is None or str(tref) != str(ref)):
+                raise InputError(
+                    f"{tpath}.user_ref: '{tref}' does not match the user's ref "
+                    f"'{'' if ref is None else ref}' (inline transactions belong to this user; "
+                    "leave user_ref out)"
+                )
         if ref is None:
             # Top-level users without ref: the array index. An explicit ref of another
             # user with the same text takes precedence (documented in input-format.md).
@@ -541,6 +636,24 @@ def _body(
         explicit.add(str(ref))
         by_ref[str(ref)] = user
     return CARFBody(rcasp, users)
+
+
+def input_schema() -> dict[str, Any]:
+    """The JSON Schema (draft 2020-12) of the input layout, as a dict.
+
+    It lists exactly the keys :func:`message_from_dict` accepts, with the code lists
+    of the official XSD as enums, for editor completion and pre-checks. carfkit
+    itself does not need it: :func:`message_from_dict` checks the same structure.
+    The schema is a little stricter in places: ``null`` or ``""`` for an optional
+    key (which carfkit treats as absent) and number forms like ``1e3`` are rejected.
+    """
+    text = resources.files("carfkit").joinpath("input.schema.json").read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+def schema_url(version: str) -> str:
+    """URL of ``input.schema.json`` at the release tag ``v<version>``."""
+    return f"https://raw.githubusercontent.com/Xeltic69/carfkit/v{version}/src/carfkit/input.schema.json"
 
 
 def load_input(path: str | Path, *, transactions_csv: str | Path | None = None) -> CARFMessage:

@@ -7,6 +7,14 @@ be given inline per user or in a separate CSV (`--transactions`). See
 Codes (countries, currencies, `CARF...`/`OECD...` values) are the XSD values; the
 XSD validation after the build reports wrong codes.
 
+Every object accepts only the keys listed here: an unknown key is an error with a
+"did you mean" hint, so a misspelt optional key (e.g. `corr_doc_ref_id`) cannot be
+dropped silently. Giving both forms of a key (`tin` and `tins`, `name` and `names`,
+`individual` and `entity`, `names` and `first_name`/`last_name`) is an error too.
+The top-level `"$schema"` key is allowed and ignored; the matching JSON Schema is
+[`src/carfkit/input.schema.json`](../src/carfkit/input.schema.json)
+(`carfkit input-schema`, see [integrations.md](integrations.md)).
+
 ## `message`
 
 | key | required | notes |
@@ -38,7 +46,8 @@ given explicitly and be unique across all bodies (the CSV `user_ref` refers to t
 
 `ref` (used by the CSV; unique; default: the array index; an explicit `ref` takes precedence over another user's index default with the same text, so give every user an explicit `ref` when you mix both), `entity` or `individual`, optional `controlling_persons`
 (`[{"types": ["CARF801"], "individual": {...}}]`, entities only), optional
-`transactions` (same keys as the CSV columns), DocSpec keys.
+`transactions` (same keys as the CSV columns; an inline `user_ref` is optional and
+must equal the user's `ref`), DocSpec keys.
 
 ## DocSpec keys (rcasp and each user)
 
@@ -81,6 +90,10 @@ Address: `country_code`, `city` (required), `street`, `building_identifier`,
 | `exchange_type` | no | `CARF401`-`CARF404` (exchange categories) |
 | `transfer_type` | transfer categories | `CARF501`-`CARF509` (in), `CARF601`-`CARF606` (out) |
 | `alt_valuation` | no | `CARF1001`-`CARF1004` (transfer categories, TransferWallet) |
+
+Columns other than these are an error (with a "did you mean" hint for misspelt
+headers); so is a row with more fields than the header. A header column without a
+name (trailing comma) is allowed if its cells are empty.
 
 Each row is one aggregated line. Rows with the same user, asset and category are
 written into one `RelevantTransactions` element (the XSD allows one category per

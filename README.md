@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.3.3).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.4.0).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -99,6 +99,7 @@ carfkit new-correction report.xml --doc-ref-id DE2026RCASP-0001 --delete -o dele
 carfkit validate --prior report.xml correction.xml
 
 carfkit rules            # list all rules with IDs and references
+carfkit input-schema -o carfkit-input.schema.json   # JSON Schema of the build input
 
 # whole folders and wildcards; output for CI
 carfkit validate reports/                        # every *.xml below reports/
@@ -106,8 +107,16 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.3`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.4.0`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
+
+Editing the JSON input: `to-json` and `new-correction --json` write a `"$schema"`
+key that points to carfkit's [JSON Schema](src/carfkit/input.schema.json) (draft
+2020-12) for that release, so VS Code and JetBrains IDEs complete keys and flag wrong
+codes while you type. The code lists in it (countries, currencies, `CARF...` and
+`OECD...` codes) are the enumerations of the official XSD. A misspelt key is an error
+in `carfkit build` too (`$.users[0]: unknown key(s) 'corr_docref_id' (did you mean
+'corr_doc_ref_id'?)`), and so is an unknown CSV column.
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
 the exchange context. In the default domestic context the same file is `VALID`
@@ -187,7 +196,10 @@ print(report.ok, [f.to_dict() for f in report.findings])
 
 Reading existing files: `ck.parse_xml("file.xml", notes)` returns the same
 `CARFMessage` model (content outside the model, such as `Nationality`, is listed in
-`notes`), and `ck.message_to_dict(msg)` gives the JSON input layout.
+`notes`), and `ck.message_to_dict(msg)` gives the JSON input layout. The other
+direction is `ck.message_from_dict(data)` / `ck.load_input("file.json",
+transactions_csv=...)` (raises `ck.InputError` with the JSON path), and
+`ck.input_schema()` returns the JSON Schema of that layout as a dict.
 
 See [`examples/library_usage.py`](examples/library_usage.py) and the input layout in
 [`docs/input-format.md`](docs/input-format.md).

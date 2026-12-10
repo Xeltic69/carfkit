@@ -147,6 +147,7 @@ def test_entities_are_not_resolved():
 def _name_type_message() -> dict:
     data = json.loads((EX / "dac8_de_2026.json").read_text(encoding="utf-8"))
     data["message"]["timestamp"] = "2027-03-15T09:45:30Z"
+    data["rcasp"]["entity"].pop("name")  # 'name' and 'names' together are an error
     data["rcasp"]["entity"]["names"] = [
         {"value": "Example Crypto Exchange GmbH", "name_type": "OECD207"},
         "ECE",

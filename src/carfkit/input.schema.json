@@ -1,0 +1,1594 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Xeltic69/carfkit/main/src/carfkit/input.schema.json",
+  "title": "carfkit build input (OECD CARF XML v1.5)",
+  "description": "Input layout of 'carfkit build' (docs/input-format.md). Code lists are the enumerations of the official CARF XSD v1.5. Not tax or legal advice.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL of this schema (for editors)"
+    },
+    "message": {
+      "type": "object",
+      "description": "MessageSpec",
+      "properties": {
+        "transmitting_country": {
+          "$ref": "#/$defs/country"
+        },
+        "receiving_country": {
+          "$ref": "#/$defs/country"
+        },
+        "reporting_period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date",
+          "description": "last day of the period"
+        },
+        "message_type_indic": {
+          "type": "string",
+          "enum": [
+            "CARF701",
+            "CARF702",
+            "CARF703"
+          ],
+          "description": "MessageTypeIndic; default CARF701"
+        },
+        "message_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "MessageRefId; default: generated"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "xsd:dateTime; default: now"
+        },
+        "sending_entity_in": {
+          "type": "string",
+          "minLength": 1
+        },
+        "warning": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "version attribute of CARF_OECD; default \"1.5\", null = none"
+        },
+        "test": {
+          "type": "boolean",
+          "description": "true = default DocTypeIndic OECD11"
+        }
+      },
+      "required": [
+        "transmitting_country",
+        "receiving_country",
+        "reporting_period"
+      ],
+      "additionalProperties": false
+    },
+    "rcasp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/rcasp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "null = international nil report without CARFBody"
+    },
+    "users": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/user"
+      }
+    },
+    "bodies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/body"
+      },
+      "description": "several CARFBody elements; instead of rcasp + users"
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "not": {
+        "required": [
+          "bodies",
+          "rcasp"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "bodies",
+          "users"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "country": {
+      "type": "string",
+      "enum": [
+        "AF",
+        "AX",
+        "AL",
+        "DZ",
+        "AS",
+        "AD",
+        "AO",
+        "AI",
+        "AQ",
+        "AG",
+        "AR",
+        "AM",
+        "AW",
+        "AU",
+        "AT",
+        "AZ",
+        "BS",
+        "BH",
+        "BD",
+        "BB",
+        "BY",
+        "BE",
+        "BZ",
+        "BJ",
+        "BM",
+        "BT",
+        "BO",
+        "BQ",
+        "BA",
+        "BW",
+        "BV",
+        "BR",
+        "IO",
+        "BN",
+        "BG",
+        "BF",
+        "BI",
+        "KH",
+        "CM",
+        "CA",
+        "CV",
+        "KY",
+        "CF",
+        "TD",
+        "CL",
+        "CN",
+        "CX",
+        "CC",
+        "CO",
+        "KM",
+        "CG",
+        "CD",
+        "CK",
+        "CR",
+        "CI",
+        "HR",
+        "CU",
+        "CW",
+        "CY",
+        "CZ",
+        "DK",
+        "DJ",
+        "DM",
+        "DO",
+        "EC",
+        "EG",
+        "SV",
+        "GQ",
+        "ER",
+        "EE",
+        "ET",
+        "FK",
+        "FO",
+        "FJ",
+        "FI",
+        "FR",
+        "GF",
+        "PF",
+        "TF",
+        "GA",
+        "GM",
+        "GE",
+        "DE",
+        "GH",
+        "GI",
+        "GR",
+        "GL",
+        "GD",
+        "GP",
+        "GU",
+        "GT",
+        "GG",
+        "GN",
+        "GW",
+        "GY",
+        "HT",
+        "HM",
+        "VA",
+        "HN",
+        "HK",
+        "HU",
+        "IS",
+        "IN",
+        "ID",
+        "IR",
+        "IQ",
+        "IE",
+        "IM",
+        "IL",
+        "IT",
+        "JM",
+        "JP",
+        "JE",
+        "JO",
+        "KZ",
+        "KE",
+        "KI",
+        "KP",
+        "KR",
+        "KW",
+        "KG",
+        "LA",
+        "LV",
+        "LB",
+        "LS",
+        "LR",
+        "LY",
+        "LI",
+        "LT",
+        "LU",
+        "MO",
+        "MK",
+        "MG",
+        "MW",
+        "MY",
+        "MV",
+        "ML",
+        "MT",
+        "MH",
+        "MQ",
+        "MR",
+        "MU",
+        "YT",
+        "MX",
+        "FM",
+        "MD",
+        "MC",
+        "MN",
+        "ME",
+        "MS",
+        "MA",
+        "MZ",
+        "MM",
+        "NA",
+        "NR",
+        "NP",
+        "NL",
+        "NC",
+        "NZ",
+        "NI",
+        "NE",
+        "NG",
+        "NU",
+        "NF",
+        "MP",
+        "NO",
+        "OM",
+        "PK",
+        "PW",
+        "PS",
+        "PA",
+        "PG",
+        "PY",
+        "PE",
+        "PH",
+        "PN",
+        "PL",
+        "PT",
+        "PR",
+        "QA",
+        "RE",
+        "RO",
+        "RU",
+        "RW",
+        "BL",
+        "SH",
+        "KN",
+        "LC",
+        "MF",
+        "PM",
+        "VC",
+        "WS",
+        "SM",
+        "ST",
+        "SA",
+        "SN",
+        "RS",
+        "SC",
+        "SL",
+        "SG",
+        "SX",
+        "SK",
+        "SI",
+        "SB",
+        "SO",
+        "ZA",
+        "GS",
+        "SS",
+        "ES",
+        "LK",
+        "SD",
+        "SR",
+        "SJ",
+        "SZ",
+        "SE",
+        "CH",
+        "SY",
+        "TW",
+        "TJ",
+        "TZ",
+        "TH",
+        "TL",
+        "TG",
+        "TK",
+        "TO",
+        "TT",
+        "TN",
+        "TR",
+        "TM",
+        "TC",
+        "TV",
+        "UG",
+        "UA",
+        "AE",
+        "GB",
+        "US",
+        "UM",
+        "UY",
+        "UZ",
+        "VU",
+        "VE",
+        "VN",
+        "VG",
+        "VI",
+        "WF",
+        "EH",
+        "YE",
+        "ZM",
+        "ZW",
+        "XK"
+      ],
+      "description": "ISO 3166-1 alpha-2 country code"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "AED",
+        "AFN",
+        "ALL",
+        "AMD",
+        "ANG",
+        "AOA",
+        "ARS",
+        "AUD",
+        "AWG",
+        "AZN",
+        "BAM",
+        "BBD",
+        "BDT",
+        "BGN",
+        "BHD",
+        "BIF",
+        "BMD",
+        "BND",
+        "BOB",
+        "BOV",
+        "BRL",
+        "BSD",
+        "BTN",
+        "BWP",
+        "BYN",
+        "BYR",
+        "BZD",
+        "CAD",
+        "CDF",
+        "CHE",
+        "CHF",
+        "CHW",
+        "CLF",
+        "CLP",
+        "CNY",
+        "COP",
+        "COU",
+        "CRC",
+        "CUC",
+        "CUP",
+        "CVE",
+        "CZK",
+        "DJF",
+        "DKK",
+        "DOP",
+        "DZD",
+        "EGP",
+        "ERN",
+        "ETB",
+        "EUR",
+        "FJD",
+        "FKP",
+        "GBP",
+        "GEL",
+        "GHS",
+        "GIP",
+        "GMD",
+        "GNF",
+        "GTQ",
+        "GYD",
+        "HKD",
+        "HNL",
+        "HRK",
+        "HTG",
+        "HUF",
+        "IDR",
+        "ILS",
+        "INR",
+        "IQD",
+        "IRR",
+        "ISK",
+        "JMD",
+        "JOD",
+        "JPY",
+        "KES",
+        "KGS",
+        "KHR",
+        "KMF",
+        "KPW",
+        "KRW",
+        "KWD",
+        "KYD",
+        "KZT",
+        "LAK",
+        "LBP",
+        "LKR",
+        "LRD",
+        "LSL",
+        "LTL",
+        "LVL",
+        "LYD",
+        "MAD",
+        "MDL",
+        "MGA",
+        "MKD",
+        "MMK",
+        "MNT",
+        "MOP",
+        "MRO",
+        "MRU",
+        "MUR",
+        "MVR",
+        "MWK",
+        "MXN",
+        "MXV",
+        "MYR",
+        "MZN",
+        "NAD",
+        "NGN",
+        "NIO",
+        "NOK",
+        "NPR",
+        "NZD",
+        "OMR",
+        "PAB",
+        "PEN",
+        "PGK",
+        "PHP",
+        "PKR",
+        "PLN",
+        "PYG",
+        "QAR",
+        "RON",
+        "RSD",
+        "RUB",
+        "RWF",
+        "SAR",
+        "SBD",
+        "SCR",
+        "SDG",
+        "SEK",
+        "SGD",
+        "SHP",
+        "SLL",
+        "SOS",
+        "SRD",
+        "SSP",
+        "STD",
+        "STN",
+        "SVC",
+        "SYP",
+        "SZL",
+        "THB",
+        "TJS",
+        "TMT",
+        "TND",
+        "TOP",
+        "TRY",
+        "TTD",
+        "TWD",
+        "TZS",
+        "UAH",
+        "UGX",
+        "USD",
+        "USN",
+        "USS",
+        "UYI",
+        "UYU",
+        "UYW",
+        "UZS",
+        "VEF",
+        "VES",
+        "VND",
+        "VUV",
+        "WST",
+        "XAF",
+        "XAG",
+        "XAU",
+        "XBA",
+        "XBB",
+        "XBC",
+        "XBD",
+        "XCD",
+        "XDR",
+        "XFU",
+        "XOF",
+        "XPD",
+        "XPF",
+        "XPT",
+        "XSU",
+        "XUA",
+        "XXX",
+        "YER",
+        "ZAR",
+        "ZMW",
+        "ZWL"
+      ],
+      "description": "ISO 4217 currency code"
+    },
+    "tin": {
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "\"NOTIN\" = no TIN (unknown=\"true\")"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "issued_by": {
+              "$ref": "#/$defs/country"
+            },
+            "unknown": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "identification_number": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "issued_by": {
+              "$ref": "#/$defs/country"
+            },
+            "in_type": {
+              "type": "string",
+              "enum": [
+                "LEI",
+                "EIN",
+                "BRN",
+                "Other"
+              ]
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "address": {
+      "type": "object",
+      "properties": {
+        "country_code": {
+          "$ref": "#/$defs/country"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1
+        },
+        "street": {
+          "type": "string",
+          "minLength": 1
+        },
+        "building_identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "suite_identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "floor_identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "district_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pob": {
+          "type": "string",
+          "minLength": 1
+        },
+        "post_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "country_subentity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "additional_address_info": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legal_address_type": {
+          "type": "string",
+          "enum": [
+            "OECD301",
+            "OECD302",
+            "OECD303",
+            "OECD304",
+            "OECD305"
+          ],
+          "description": "legalAddressType"
+        }
+      },
+      "required": [
+        "country_code",
+        "city"
+      ],
+      "additionalProperties": false
+    },
+    "person_name": {
+      "type": "object",
+      "properties": {
+        "first_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "last_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "middle_names": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "titles": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "generation_identifiers": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "suffixes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "preceding_title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_prefix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "general_suffix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_type": {
+          "type": "string",
+          "enum": [
+            "OECD201",
+            "OECD202",
+            "OECD203",
+            "OECD204",
+            "OECD205",
+            "OECD206",
+            "OECD207",
+            "OECD208"
+          ],
+          "description": "nameType attribute"
+        },
+        "first_name_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "xnlNameType of FirstName"
+        },
+        "last_name_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "xnlNameType of LastName"
+        },
+        "name_prefix_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "xnlNameType of NamePrefix"
+        },
+        "middle_name_types": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "xnlNameType per middle name (parallel to middle_names), null = none"
+        }
+      },
+      "required": [
+        "first_name",
+        "last_name"
+      ],
+      "additionalProperties": false
+    },
+    "organisation_name": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name_type": {
+              "type": "string",
+              "enum": [
+                "OECD201",
+                "OECD202",
+                "OECD203",
+                "OECD204",
+                "OECD205",
+                "OECD206",
+                "OECD207",
+                "OECD208"
+              ],
+              "description": "nameType"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "person": {
+      "type": "object",
+      "description": "an individual (Person_Type)",
+      "properties": {
+        "res_country_code": {
+          "$ref": "#/$defs/country"
+        },
+        "res_country_codes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/country"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/country"
+              }
+            }
+          ]
+        },
+        "tin": {
+          "$ref": "#/$defs/tin"
+        },
+        "tins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tin"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tin"
+              }
+            }
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/person_name"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/person_name"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/person_name"
+              }
+            }
+          ]
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        },
+        "addresses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/address"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/address"
+              }
+            }
+          ]
+        },
+        "iin": {
+          "$ref": "#/$defs/identification_number"
+        },
+        "iins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identification_number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identification_number"
+              }
+            }
+          ]
+        },
+        "first_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "short form instead of names"
+        },
+        "last_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "short form instead of names"
+        },
+        "birth_date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date"
+        },
+        "birth_place": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "minLength": 1
+            },
+            "country_code": {
+              "$ref": "#/$defs/country"
+            },
+            "former_country_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "city_subentity": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "birth_date"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "res_country_code",
+              "res_country_codes"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "tin",
+              "tins"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "name",
+              "names"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "address",
+              "addresses"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "iin",
+              "iins"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "names"
+                ]
+              },
+              {
+                "required": [
+                  "name"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "first_name"
+                  ]
+                },
+                {
+                  "required": [
+                    "last_name"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "organisation": {
+      "type": "object",
+      "description": "an entity (Organisation_Type)",
+      "properties": {
+        "res_country_code": {
+          "$ref": "#/$defs/country"
+        },
+        "res_country_codes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/country"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/country"
+              }
+            }
+          ]
+        },
+        "tin": {
+          "$ref": "#/$defs/tin"
+        },
+        "tins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tin"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tin"
+              }
+            }
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/organisation_name"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/organisation_name"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/organisation_name"
+              }
+            }
+          ]
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        },
+        "addresses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/address"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/address"
+              }
+            }
+          ]
+        },
+        "iin": {
+          "$ref": "#/$defs/identification_number"
+        },
+        "iins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identification_number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identification_number"
+              }
+            }
+          ]
+        },
+        "in": {
+          "$ref": "#/$defs/identification_number"
+        },
+        "ins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/identification_number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identification_number"
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "res_country_code",
+              "res_country_codes"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "tin",
+              "tins"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "name",
+              "names"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "address",
+              "addresses"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "iin",
+              "iins"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "in",
+              "ins"
+            ]
+          }
+        }
+      ]
+    },
+    "transaction": {
+      "type": "object",
+      "description": "one aggregated RelevantTransactions line (same keys as the CSV columns)",
+      "properties": {
+        "user_ref": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "description": "optional inline; must equal the user's ref"
+        },
+        "crypto_asset": {
+          "type": "string",
+          "minLength": 1,
+          "description": "name of the Relevant Crypto-Asset"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "CryptoToCryptoIn",
+            "CryptoToCryptoOut",
+            "CryptoFiatIn",
+            "CryptoFiatOut",
+            "CryptoTransferIn",
+            "CryptoTransferOut",
+            "TransferWallet",
+            "RRPT"
+          ]
+        },
+        "number_of_transactions": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*[0-9]+\\s*$"
+            }
+          ],
+          "description": "required except for TransferWallet"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)\\s*$"
+            }
+          ],
+          "description": "aggregate amount; rounded half-up to 2 decimals"
+        },
+        "currency": {
+          "$ref": "#/$defs/currency"
+        },
+        "units": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)\\s*$"
+            }
+          ],
+          "description": "number of units; rounded to 6 decimals"
+        },
+        "exchange_type": {
+          "type": "string",
+          "enum": [
+            "CARF401",
+            "CARF402",
+            "CARF403",
+            "CARF404"
+          ],
+          "description": "exchange categories"
+        },
+        "transfer_type": {
+          "type": "string",
+          "enum": [
+            "CARF501",
+            "CARF502",
+            "CARF503",
+            "CARF504",
+            "CARF505",
+            "CARF506",
+            "CARF507",
+            "CARF508",
+            "CARF509",
+            "CARF601",
+            "CARF602",
+            "CARF603",
+            "CARF604",
+            "CARF605",
+            "CARF606"
+          ],
+          "description": "transfer categories: CARF501-509 (in), CARF601-606 (out)"
+        },
+        "alt_valuation": {
+          "type": "string",
+          "enum": [
+            "CARF1001",
+            "CARF1002",
+            "CARF1003",
+            "CARF1004"
+          ],
+          "description": "alternative valuation method"
+        }
+      },
+      "required": [
+        "crypto_asset",
+        "category",
+        "amount",
+        "currency",
+        "units"
+      ],
+      "additionalProperties": false
+    },
+    "rcasp": {
+      "type": "object",
+      "description": "the Reporting Crypto-Asset Service Provider",
+      "properties": {
+        "individual": {
+          "$ref": "#/$defs/person"
+        },
+        "entity": {
+          "$ref": "#/$defs/organisation"
+        },
+        "nexus": {
+          "type": "string",
+          "enum": [
+            "CARF901",
+            "CARF902",
+            "CARF903",
+            "CARF904",
+            "CARF905",
+            "CARF906",
+            "CARF907"
+          ],
+          "description": "Nexus"
+        },
+        "other_nexus": {
+          "type": "object",
+          "properties": {
+            "nexus": {
+              "type": "string",
+              "enum": [
+                "CARF901",
+                "CARF902",
+                "CARF903",
+                "CARF904",
+                "CARF905",
+                "CARF906",
+                "CARF907"
+              ],
+              "description": "Nexus"
+            },
+            "res_country_code": {
+              "$ref": "#/$defs/country"
+            }
+          },
+          "required": [
+            "nexus",
+            "res_country_code"
+          ],
+          "additionalProperties": false
+        },
+        "doc_type_indic": {
+          "type": "string",
+          "enum": [
+            "OECD0",
+            "OECD1",
+            "OECD2",
+            "OECD3",
+            "OECD10",
+            "OECD11",
+            "OECD12",
+            "OECD13"
+          ],
+          "description": "DocTypeIndic; default OECD1 (OECD11 with test: true)"
+        },
+        "doc_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "DocRefId; default: generated"
+        },
+        "corr_doc_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CorrDocRefId (corrections, deletions)"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "individual"
+          ]
+        },
+        {
+          "required": [
+            "entity"
+          ]
+        }
+      ]
+    },
+    "user": {
+      "type": "object",
+      "description": "a Crypto-Asset User",
+      "properties": {
+        "ref": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "description": "used by the CSV user_ref; default: the array index"
+        },
+        "individual": {
+          "$ref": "#/$defs/person"
+        },
+        "entity": {
+          "$ref": "#/$defs/organisation"
+        },
+        "controlling_persons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "types": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "CARF801",
+                      "CARF802",
+                      "CARF803",
+                      "CARF804",
+                      "CARF805",
+                      "CARF806",
+                      "CARF807",
+                      "CARF808",
+                      "CARF809",
+                      "CARF810",
+                      "CARF811",
+                      "CARF812",
+                      "CARF813"
+                    ],
+                    "description": "CtrlgPersonType"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "CARF801",
+                        "CARF802",
+                        "CARF803",
+                        "CARF804",
+                        "CARF805",
+                        "CARF806",
+                        "CARF807",
+                        "CARF808",
+                        "CARF809",
+                        "CARF810",
+                        "CARF811",
+                        "CARF812",
+                        "CARF813"
+                      ],
+                      "description": "CtrlgPersonType"
+                    }
+                  }
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "CARF801",
+                  "CARF802",
+                  "CARF803",
+                  "CARF804",
+                  "CARF805",
+                  "CARF806",
+                  "CARF807",
+                  "CARF808",
+                  "CARF809",
+                  "CARF810",
+                  "CARF811",
+                  "CARF812",
+                  "CARF813"
+                ],
+                "description": "CtrlgPersonType"
+              },
+              "individual": {
+                "$ref": "#/$defs/person"
+              }
+            },
+            "required": [
+              "individual"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "type",
+                    "types"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/transaction"
+          }
+        },
+        "doc_type_indic": {
+          "type": "string",
+          "enum": [
+            "OECD0",
+            "OECD1",
+            "OECD2",
+            "OECD3",
+            "OECD10",
+            "OECD11",
+            "OECD12",
+            "OECD13"
+          ],
+          "description": "DocTypeIndic; default OECD1 (OECD11 with test: true)"
+        },
+        "doc_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "DocRefId; default: generated"
+        },
+        "corr_doc_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "CorrDocRefId (corrections, deletions)"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "individual"
+          ]
+        },
+        {
+          "required": [
+            "entity"
+          ]
+        }
+      ]
+    },
+    "body": {
+      "type": "object",
+      "description": "one CARFBody",
+      "properties": {
+        "rcasp": {
+          "$ref": "#/$defs/rcasp"
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/user"
+          }
+        }
+      },
+      "required": [
+        "rcasp"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

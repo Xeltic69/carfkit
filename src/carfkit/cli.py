@@ -17,7 +17,7 @@ from .correction import CorrectionError, new_correction
 from .export import message_to_dict, write_transactions_csv
 from .formats import to_github_annotations, to_sarif
 from .history import History, HistoryError
-from .inputs import InputError, load_input
+from .inputs import InputError, input_schema, load_input, schema_url
 from .models import CARFMessage
 from .parse import ParseError, parse_xml
 from .rules import RULES
@@ -170,9 +170,10 @@ def _write_json(msg, output: str, transactions: str | None) -> None:
     if transactions:
         rows = write_transactions_csv(msg, transactions)
         print(f"wrote {transactions}: {rows} transaction row(s)", file=sys.stderr)
-    text = json.dumps(
-        message_to_dict(msg, inline_transactions=not transactions), indent=2, ensure_ascii=False
-    )
+    # "$schema" lets editors (VS Code, JetBrains) complete and check the file.
+    data = {"$schema": schema_url(__version__)}
+    data.update(message_to_dict(msg, inline_transactions=not transactions))
+    text = json.dumps(data, indent=2, ensure_ascii=False)
     if output == "-":
         sys.stdout.write(text + "\n")
     else:
@@ -266,6 +267,17 @@ def _cmd_rules(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_input_schema(args: argparse.Namespace) -> int:
+    text = json.dumps(input_schema(), indent=2, ensure_ascii=False) + "\n"
+    if args.output == "-":
+        sys.stdout.write(text)
+    else:
+        with open(args.output, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        print(f"wrote {args.output}", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="carfkit",
@@ -352,6 +364,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--schema-dir", help="target directory (default: user cache)")
     s.add_argument("--official-only", action="store_true", help="do not use mirrors")
     s.set_defaults(func=_cmd_schema)
+
+    i = sub.add_parser(
+        "input-schema",
+        help="print the JSON Schema of the build input (for editors and pre-checks)",
+        description="JSON Schema (draft 2020-12) of the JSON input layout of 'carfkit build'. "
+        'Add "$schema": "<URL or path>" to an input file for completion in VS Code / '
+        "JetBrains; 'carfkit to-json' writes it.",
+    )
+    i.add_argument("-o", "--output", default="-", help="output file (default: stdout)")
+    i.set_defaults(func=_cmd_input_schema)
 
     r = sub.add_parser("rules", help="list business rules with IDs and references")
     r.add_argument("--json", action="store_true")

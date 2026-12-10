@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "carfkit"
-version = "0.3.3"
+version = "0.4.0"
 description = "Build and validate OECD Crypto-Asset Reporting Framework (CARF / EU DAC8) XML v1.5 files"
 readme = "README.md"
 license = "MIT"
@@ -23,7 +23,7 @@ classifiers = [
 dependencies = ["lxml>=5.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "hypothesis>=6.100"]
+dev = ["pytest>=8", "ruff>=0.6", "hypothesis>=6.100", "jsonschema>=4.18"]
 
 [project.scripts]
 carfkit = "carfkit.cli:main"

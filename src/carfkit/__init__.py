@@ -7,6 +7,7 @@ from .builder import to_xml
 from .correction import new_correction
 from .export import message_to_dict, write_transactions_csv
 from .history import History, HistoryError
+from .inputs import InputError, input_schema, load_input, message_from_dict
 from .models import (
     RCASP,
     TIN,
@@ -30,7 +31,7 @@ from .models import (
 from .parse import ParseError, from_element, parse_xml
 from .validate import Report, validate
 
-__version__ = "0.3.3"
+__version__ = "0.4.0"
 
 __all__ = [
     "RCASP",
@@ -45,6 +46,7 @@ __all__ = [
     "History",
     "HistoryError",
     "IdentificationNumber",
+    "InputError",
     "MessageSpec",
     "Organisation",
     "OrganisationName",
@@ -55,6 +57,9 @@ __all__ = [
     "Transaction",
     "__version__",
     "from_element",
+    "input_schema",
+    "load_input",
+    "message_from_dict",
     "message_to_dict",
     "new_correction",
     "new_doc_ref_id",

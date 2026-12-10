@@ -1,4 +1,5 @@
 {
+  "$schema": "../src/carfkit/input.schema.json",
   "message": {
     "transmitting_country": "DE",
     "receiving_country": "DE",
