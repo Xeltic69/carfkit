@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "carfkit"
+version = "0.1.0"
+description = "Build and validate OECD Crypto-Asset Reporting Framework (CARF / EU DAC8) XML v1.5 files"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Xeltic69 and contributors" }]
+keywords = ["CARF", "DAC8", "OECD", "crypto", "tax", "XML", "XSD", "validation"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial :: Accounting",
+  "Topic :: Text Processing :: Markup :: XML",
+]
+dependencies = ["lxml>=5.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+carfkit = "carfkit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Xeltic69/carfkit"
+Issues = "https://github.com/Xeltic69/carfkit/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/carfkit"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "RUF"]
+ignore = ["S101", "UP007"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
