@@ -102,12 +102,11 @@ def validate(
             )
         )
         return report
-    if xsd:
-        report.findings.extend(_xsd_findings(tree, schema or load_schema(schema_dir)))
-        report.xsd_checked = True
     root_name = f"{{{NS_CARF}}}CARF_OECD"
     if tree.getroot().tag != root_name:
-        # Without this check a non-CARF document passes with --no-xsd (no rule matches it).
+        # One finding for a wrong root: the XSD would only add "No matching global
+        # declaration" for the same cause, and without the XSD (--no-xsd) no rule
+        # would match the document at all.
         report.findings.append(
             Finding(
                 "XML",
@@ -119,6 +118,9 @@ def validate(
             )
         )
         return report
+    if xsd:
+        report.findings.extend(_xsd_findings(tree, schema or load_schema(schema_dir)))
+        report.xsd_checked = True
     ctx = Context(tree.getroot(), context=context, environment=environment, history=history)
     report.findings.extend(run_rules(ctx))
     return report

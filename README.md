@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.2.0).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.2.1).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -99,7 +99,7 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.2.0`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.2.1`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in

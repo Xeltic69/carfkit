@@ -3,6 +3,27 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.2.1] - 2026-12-10
+
+### Fixed
+- SARIF `artifactLocation.uri` is now a percent-encoded URI reference, relative to
+  the current directory (`file:` URI outside it) instead of a raw, possibly
+  absolute Windows path; the `file=` of `--format github` is workspace-relative.
+- A wrong-root document with the XSD enabled produced two findings for one cause
+  (XSD "no matching global declaration" plus the root-element error); it is now one.
+- Directory arguments: overlapping inputs are de-duplicated, `*.XML` is found on
+  case-sensitive file systems, hidden directories (`.venv`, `.git`), `node_modules`,
+  `venv` and `site-packages` are not searched, and `--prior` expands wildcards and
+  directories too.
+- `--json` combined with `--format` is now an argument error (exit 2) instead of
+  silently overriding the format.
+- Text, github and sarif output no longer crash with `UnicodeEncodeError` when stdout
+  is not UTF-8 (e.g. cp1252 on Windows); unencodable characters are backslash-escaped.
+  (Pre-existing since 0.1.0.)
+
+### Documentation
+- Note on GitHub's limit of displayed annotations per step/job and on path handling.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

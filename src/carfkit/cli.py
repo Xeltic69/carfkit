@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -59,17 +60,34 @@ def _require_files(paths: list[str]) -> None:
             raise UsageError(f"file not found: {p}")
 
 
+# Directories that are never searched when a directory argument is expanded
+# (name match, case-insensitive); hidden directories (".git", ".venv", ...) are skipped too.
+_SKIP_DIRS = {"node_modules", "venv", "env", "__pycache__", "site-packages"}
+
+
+def _xml_files_below(root: Path) -> list[str]:
+    found: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(
+            d for d in dirnames if not d.startswith(".") and d.lower() not in _SKIP_DIRS
+        )
+        found.extend(os.path.join(dirpath, f) for f in filenames if f.lower().endswith(".xml"))
+    return sorted(found)
+
+
 def _expand_inputs(patterns: list[str]) -> list[str]:
-    """Expand directories (all ``*.xml`` below them) and wildcard patterns.
+    """Expand directories (all ``*.xml``/``*.XML`` below them) and wildcard patterns.
 
     The shell does not expand wildcards on Windows (cmd, PowerShell) and does not
-    when a pattern is quoted, e.g. in CI configuration or pre-commit.
+    when a pattern is quoted, e.g. in CI configuration or pre-commit. Hidden
+    directories, ``node_modules``, virtualenvs and similar are not searched.
+    The result keeps the order of the arguments and has no duplicates.
     """
     out: list[str] = []
     for pat in patterns:
         path = Path(pat)
         if path.is_dir():
-            found = sorted(str(p) for p in path.rglob("*.xml") if p.is_file())
+            found = _xml_files_below(path)
             if not found:
                 raise UsageError(f"no .xml files in directory: {pat}")
             out.extend(found)
@@ -80,11 +98,19 @@ def _expand_inputs(patterns: list[str]) -> list[str]:
             out.extend(found)
         else:
             out.append(pat)
-    return out
+    seen: set[str] = set()
+    unique: list[str] = []
+    for p in out:
+        key = os.path.normcase(os.path.abspath(p))
+        if key not in seen:
+            seen.add(key)
+            unique.append(p)
+    return unique
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
     args.files = _expand_inputs(args.files)
+    args.prior = _expand_inputs(args.prior)
     _require_files(args.prior + args.files)
     history = History.from_files([Path(p) for p in args.prior]) if args.prior else None
     reports = [
@@ -98,7 +124,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         )
         for f in args.files
     ]
-    fmt = "json" if args.json else args.format
+    fmt = "json" if args.json else (args.format or "text")
     if fmt == "json":
         payload = [r.to_dict() for r in reports]
         print(json.dumps(payload[0] if len(payload) == 1 else payload, indent=2))
@@ -211,11 +237,12 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         help="CARF XML file(s); directories (all *.xml below) and wildcards are expanded",
     )
-    v.add_argument("--json", action="store_true", help="same as --format json")
-    v.add_argument(
+    fmt_group = v.add_mutually_exclusive_group()
+    fmt_group.add_argument("--json", action="store_true", help="same as --format json")
+    fmt_group.add_argument(
         "--format",
         choices=("text", "json", "github", "sarif"),
-        default="text",
+        default=None,  # None (not "text") so that an explicit "--format text" conflicts with --json
         help="output: text (default), json, github (GitHub Actions annotations), "
         "sarif (SARIF 2.1.0, e.g. for code scanning)",
     )
@@ -232,7 +259,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="FILE",
-        help="earlier message(s), oldest first; enables cross-message correction rules",
+        help="earlier message(s), oldest first (wildcards allowed); enables "
+        "cross-message correction rules",
     )
     v.add_argument("--no-xsd", action="store_true", help="skip XSD validation")
     v.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
@@ -270,7 +298,20 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _make_output_safe() -> None:
+    """Never crash with UnicodeEncodeError on a console/pipe whose encoding (e.g. cp1252)
+    cannot represent the message text: unencodable characters become backslash escapes."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="backslashreplace")
+            except (OSError, ValueError):  # pragma: no cover - closed/odd streams
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _make_output_safe()
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 
 from . import __version__
 from .rules import RULES
@@ -21,8 +24,39 @@ def _escape_property(text: str) -> str:
     return _escape_data(text).replace(":", "%3A").replace(",", "%2C")
 
 
+def _workspace_path(source: str) -> str:
+    """Forward-slash path, relative to the current directory where possible.
+
+    GitHub (annotations and code scanning) resolves ``file`` / ``artifactLocation.uri``
+    against the repository workspace, so an absolute path inside the current
+    directory is made relative. Paths elsewhere stay absolute.
+    """
+    if source.startswith("<"):  # "<bytes>"
+        return source
+    path = Path(source)
+    if path.is_absolute():
+        try:
+            path = path.resolve().relative_to(Path(os.getcwd()).resolve())
+        except (ValueError, OSError):
+            return path.as_posix()
+    return path.as_posix()
+
+
 def _artifact_uri(source: str) -> str:
-    return source.replace("\\", "/")
+    """SARIF ``artifactLocation.uri``: a percent-encoded URI reference (RFC 3986).
+
+    Relative to the current directory when possible, otherwise a ``file:`` URI
+    (so ``C:`` is never mistaken for a URI scheme).
+    """
+    rel = _workspace_path(source)
+    if source.startswith("<"):
+        return quote(rel)
+    if Path(rel).is_absolute() or PurePosixPath(rel).is_absolute() or ":" in rel.split("/")[0]:
+        try:
+            return Path(source).resolve().as_uri()
+        except (ValueError, OSError):
+            return quote(rel)
+    return quote(rel, safe="/")
 
 
 def to_github_annotations(reports: list[Report]) -> str:
@@ -30,7 +64,7 @@ def to_github_annotations(reports: list[Report]) -> str:
     lines = []
     for report in reports:
         for f in report.findings:
-            props = [f"file={_escape_property(_artifact_uri(report.source))}"]
+            props = [f"file={_escape_property(_workspace_path(report.source))}"]
             if f.line:
                 props.append(f"line={f.line}")
             title = f.rule_id + (f" [OECD {f.oecd_code}]" if f.oecd_code else "")
