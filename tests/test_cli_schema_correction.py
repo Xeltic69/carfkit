@@ -26,7 +26,9 @@ C, S = f"{{{NS_CARF}}}", f"{{{NS_STF}}}"
 def test_cli_validate_human_and_exit_codes(capsys, schema):
     assert main(["validate", str(VEC / "valid_base_domestic.xml")]) == 0
     assert "VALID (0 errors" in capsys.readouterr().out
-    assert main(["validate", str(VEC / "DOC-003_docrefid_format.xml")]) == 1
+    assert (
+        main(["validate", "--context", "exchange", str(VEC / "DOC-003_docrefid_format.xml")]) == 1
+    )
     out = capsys.readouterr().out
     assert "DOC-003" in out and "/CARF_OECD/CARFBody/CryptoUsers[1]/DocSpec" in out
     # warnings only: exit 0, but 1 with --strict
