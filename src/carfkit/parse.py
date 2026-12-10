@@ -5,7 +5,10 @@ represent. Content the models do not carry is reported, never silently lost: eac
 dropped element or attribute is added to the ``notes`` list (XPath + reason). The
 only such content in a schema-valid file is ``Nationality`` and ``CorrMessageRefId``,
 which the user guide says are not to be provided under CARF (rules PTY-005, DOC-006),
-and a ``RelevantTransactions`` element without any transaction category.
+and a ``RelevantTransactions`` element without any transaction category. In
+schema-invalid input, extra copies of a maxOccurs=1 element and the second branch of
+an Individual/Entity choice are dropped with a note; a missing ``currCode`` and
+entity references (``&name;``, not expanded) raise :class:`ParseError`.
 
 Values are kept as written where the models allow it (``Timestamp`` stays a string,
 amounts and units are :class:`~decimal.Decimal`). Re-serialising with
@@ -87,17 +90,28 @@ class _Parser:
                 self.notes.append(f"{self.where(el)}: dropped attribute {name}")
         return out
 
-    def one(self, kids: dict, name: str, parent: etree._Element) -> etree._Element:
+    def first(self, kids: dict, name: str) -> etree._Element | None:
+        """The only allowed ``name`` child (maxOccurs=1); extra copies go to ``notes``."""
         found = kids[name]
-        if not found:
+        for extra in found[1:]:
+            self.notes.append(
+                f"{self.where(extra)}: dropped element {name}: only one is allowed "
+                "(maxOccurs=1), the first is kept"
+            )
+        return found[0] if found else None
+
+    def one(self, kids: dict, name: str, parent: etree._Element) -> etree._Element:
+        found = self.first(kids, name)
+        if found is None:
             raise ParseError(f"{self.where(parent)}: missing {name}")
-        return found[0]
+        return found
 
     def text(self, el: etree._Element) -> str:
         return el.text or ""
 
     def opt_text(self, kids: dict, name: str) -> str | None:
-        return kids[name][0].text if kids[name] else None
+        el = self.first(kids, name)
+        return None if el is None else self.text(el)
 
     def req_text(self, kids: dict, name: str, parent: etree._Element) -> str:
         return self.text(self.one(kids, name, parent))
@@ -210,7 +224,7 @@ class _Parser:
                 self.children(sub, ())
         first = self.one(k, "FirstName", el)
         last = self.one(k, "LastName", el)
-        prefix = k["NamePrefix"][0] if k["NamePrefix"] else None
+        prefix = self.first(k, "NamePrefix")
         middle_types = [m.get("xnlNameType") for m in k["MiddleName"]]
         return PersonName(
             first_name=self.text(first),
@@ -234,12 +248,13 @@ class _Parser:
         bi = self.one(k, "BirthInfo", el)
         b = self.children(bi, ("BirthDate", "BirthPlace"))
         place = None
-        if b["BirthPlace"]:
-            bp_el = b["BirthPlace"][0]
+        bp_el = self.first(b, "BirthPlace")
+        if bp_el is not None:
             bp = self.children(bp_el, ("City", "CitySubentity", "CountryInfo"))
+            ci_el = self.first(bp, "CountryInfo")
             ci = (
-                self.children(bp["CountryInfo"][0], ("CountryCode", "FormerCountryName"))
-                if bp["CountryInfo"]
+                self.children(ci_el, ("CountryCode", "FormerCountryName"))
+                if ci_el is not None
                 else {"CountryCode": [], "FormerCountryName": []}
             )
             place = BirthPlace(
@@ -276,10 +291,23 @@ class _Parser:
 
     def party(self, el: etree._Element) -> Party:
         k = self.children(el, ("Individual", "Entity"))
+        if k["Individual"] and k["Entity"]:
+            # xsd:choice: exactly one of them. Keep the first in document order.
+            keep, drop = (
+                ("Individual", "Entity")
+                if el.index(k["Individual"][0]) < el.index(k["Entity"][0])
+                else ("Entity", "Individual")
+            )
+            for d in k[drop]:
+                self.notes.append(
+                    f"{self.where(d)}: dropped element {drop}: {etree.QName(el).localname} "
+                    f"allows either Individual or Entity, the first ({keep}) is kept"
+                )
+            k[drop] = []
         if k["Individual"]:
-            return self.person(k["Individual"][0])
+            return self.person(self.one(k, "Individual", el))
         if k["Entity"]:
-            return self.organisation(k["Entity"][0])
+            return self.organisation(self.one(k, "Entity", el))
         raise ParseError(f"{self.where(el)}: needs Individual or Entity")
 
     # -- records -----------------------------------------------------------------
@@ -294,8 +322,8 @@ class _Parser:
     def rcasp(self, el: etree._Element) -> RCASP:
         k = self.children(el, ("RCASP_ID", "Nexus", "OtherNexus", "DocSpec"))
         other = None
-        if k["OtherNexus"]:
-            on = k["OtherNexus"][0]
+        on = self.first(k, "OtherNexus")
+        if on is not None:
             self.children(on, (), ("Nexus", "ResCountryCode"))
             if on.get("Nexus") is None or on.get("ResCountryCode") is None:
                 raise ParseError(f"{self.where(on)}: needs Nexus and ResCountryCode attributes")
@@ -321,14 +349,17 @@ class _Parser:
         )
         amount = self.one(k, "Amount", el)
         self.children(amount, (), ("currCode",))
-        count = k["NumberofTransactions"]
+        currency = amount.get("currCode")
+        if currency is None:
+            raise ParseError(f"{self.where(amount)}: missing currCode attribute")
+        count = self.first(k, "NumberofTransactions")
         return Transaction(
             crypto_asset=asset,
             category=etree.QName(el).localname,  # type: ignore[arg-type]
             amount=self.decimal(amount),
-            currency=amount.get("currCode") or "",
+            currency=currency,
             units=self.decimal(self.one(k, "NumberofUnits", el)),
-            number_of_transactions=self.integer(count[0]) if count else None,
+            number_of_transactions=self.integer(count) if count is not None else None,
             exchange_type=self.opt_text(k, "ExchangeType"),
             transfer_type=self.opt_text(k, "TransferType"),
             alt_valuation=self.opt_text(k, "AltValuation"),
@@ -394,7 +425,7 @@ class _Parser:
             message_ref_id=self.req_text(m, "MessageRefId", ms_el),
             message_type_indic=self.req_text(m, "MessageTypeIndic", ms_el),
             reporting_period=self.date(self.one(m, "ReportingPeriod", ms_el)),
-            timestamp=self.req_text(m, "Timestamp", ms_el).strip(),  # type: ignore[arg-type]
+            timestamp=self.req_text(m, "Timestamp", ms_el).strip(),
             sending_entity_in=self.opt_text(m, "SendingEntityIN"),
             warning=self.opt_text(m, "Warning"),
             contact=self.opt_text(m, "Contact"),
@@ -418,7 +449,23 @@ def from_element(root: etree._Element, notes: list[str] | None = None) -> CARFMe
     Dropped content is appended to ``notes`` (if given). Raises :class:`ParseError`
     when a required element is missing or a value cannot be converted.
     """
+    reject_entity_references(root)
     return _Parser(notes if notes is not None else []).message(root)
+
+
+def reject_entity_references(root: etree._Element) -> None:
+    """Raise :class:`ParseError` for an entity reference (``&name;`` from a DTD).
+
+    carfkit parses with ``resolve_entities=False`` (no DTD expansion), so the
+    referenced text would otherwise be missing from the element value.
+    """
+    for ent in root.iter(etree.Entity):
+        parent = ent.getparent()
+        where = xpath_of(parent) if parent is not None else "/"
+        raise ParseError(
+            f"{where}: entity reference {ent.text} is not supported (carfkit does not "
+            "expand DTD entities); write the text itself"
+        )
 
 
 def parse_xml(source: str | Path | bytes, notes: list[str] | None = None) -> CARFMessage:

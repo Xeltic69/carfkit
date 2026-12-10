@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -174,7 +174,7 @@ def test_name_types_build_validate_and_roundtrip(schema):
     msg = message_from_dict(
         _name_type_message(), transactions_csv=EX / "dac8_de_2026_transactions.csv"
     )
-    assert msg.message_spec.timestamp == datetime.fromisoformat("2027-03-15T09:45:30+00:00")
+    assert msg.message_spec.timestamp == "2027-03-15T09:45:30Z"  # kept as written (0.3.1)
     xml = to_xml(msg)
     root = etree.fromstring(xml)
     first = root.find(f".//{C}FirstName")

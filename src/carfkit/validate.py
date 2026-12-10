@@ -118,6 +118,22 @@ def validate(
             )
         )
         return report
+    for ent in tree.getroot().iter(etree.Entity):
+        # Not expanded (resolve_entities=False); libxml2's XSD validator cannot handle
+        # the unresolved reference ("Internal error in XML Schema validation").
+        parent = ent.getparent()
+        report.findings.append(
+            Finding(
+                "XML",
+                "error",
+                f"entity reference {ent.text} is not supported (DTD entities are not "
+                "expanded); write the text itself",
+                path=xpath_of(parent) if parent is not None else None,
+                line=ent.sourceline,
+                oecd_code="50007",
+            )
+        )
+        return report
     if xsd:
         report.findings.extend(_xsd_findings(tree, schema or load_schema(schema_dir)))
         report.xsd_checked = True

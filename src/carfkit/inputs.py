@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -333,6 +334,26 @@ def _array(d: dict, key: str, path: str) -> list[tuple[Any, str]]:
     return [(x, f"{path}.{key}[{i}]") for i, x in enumerate(v)]
 
 
+#: Lexical form of xsd:dateTime (XML Schema Part 2, 3.2.7.1) with a four-digit year.
+_XSD_DATETIME = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))?")
+
+
+def is_xsd_datetime(text: str) -> bool:
+    """True if ``text`` is an xsd:dateTime value (4-digit year, no 24:00:00)."""
+    m = _XSD_DATETIME.fullmatch(text)
+    if m is None:
+        return False
+    try:
+        datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return False
+    if m.group(4) is not None:
+        hh, mm = int(m.group(4)), int(m.group(5))
+        if mm > 59 or hh > 14 or (hh == 14 and mm):
+            return False
+    return True
+
+
 def message_from_dict(
     data: dict, *, transactions_csv: str | Path | None = None, now: datetime | None = None
 ) -> CARFMessage:
@@ -348,15 +369,26 @@ def message_from_dict(
     mti = _str(m, "message_type_indic", "$.message") or "CARF701"
     default_indic = "OECD11" if m.get("test") is True else "OECD1"
     ts_text = _str(m, "timestamp", "$.message")
-    try:
-        # Python 3.10's fromisoformat does not accept a trailing "Z" (UTC).
-        ts = (
-            datetime.fromisoformat(ts_text[:-1] + "+00:00" if ts_text.endswith("Z") else ts_text)
-            if ts_text
-            else (now or datetime.now())
-        )
-    except ValueError:
-        raise InputError(f"$.message.timestamp: '{ts_text}' is not an ISO date-time") from None
+    ts: datetime | str
+    if not ts_text:
+        ts = now or datetime.now()
+    elif is_xsd_datetime(ts_text):
+        # Kept as written: fraction digits and the UTC offset ("Z", "+05:00") stay
+        # exactly as in the input, so to-json -> build reproduces the Timestamp.
+        ts = ts_text
+    else:
+        try:
+            # Other ISO forms Python accepts (e.g. a space instead of "T"); the
+            # builder writes them as yyyy-MM-DDThh:mm:ss[.nnn] plus any UTC offset.
+            # Python 3.10's fromisoformat does not accept a trailing "Z" (UTC).
+            ts = datetime.fromisoformat(
+                ts_text[:-1] + "+00:00" if ts_text.endswith("Z") else ts_text
+            )
+        except ValueError:
+            raise InputError(
+                f"$.message.timestamp: '{ts_text}' is not an ISO date-time "
+                "(expected yyyy-MM-DDThh:mm:ss[.fff][Z|+hh:mm|-hh:mm])"
+            ) from None
     spec = MessageSpec(
         transmitting_country=tc,
         receiving_country=rc,
@@ -448,7 +480,9 @@ def _body(
         users.append(user)
         ref = u.get("ref")
         if ref is None:
-            if path == "$":  # top-level users without ref: the array index (as before)
+            # Top-level users without ref: the array index. An explicit ref of another
+            # user with the same text takes precedence (documented in input-format.md).
+            if path == "$":
                 by_ref.setdefault(str(i), user)
             continue
         if isinstance(ref, (dict, list, bool)):

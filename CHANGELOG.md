@@ -3,6 +3,36 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.3.1] - 2026-12-10
+
+### Fixed
+- `to-json` -> `build` changed or rejected valid `Timestamp` values: JSON input
+  parsed the timestamp with `datetime.fromisoformat` and rewrote it, so a
+  fraction other than 3/6 digits (`.5`, `.1234567`, `.5Z`) failed on Python 3.10
+  ("is not an ISO date-time", exit 2), and a UTC offset (`+05:00`, `Z`) was
+  dropped without converting, which moved the instant. An `xsd:dateTime` value
+  is now kept exactly as written (`carfkit.inputs.is_xsd_datetime`); other ISO
+  forms Python accepts are still converted. Library change:
+  `message_from_dict()` now returns such a timestamp as the string, as
+  `parse_xml()` already did (`MessageSpec.timestamp: datetime | str`).
+- Builder: an aware `datetime` timestamp keeps its UTC offset (`Z` or `+hh:mm`)
+  instead of being written as local time without the offset.
+- `parse_xml` / `to-json`: an entity reference (`&name;` declared in a DTD) is
+  not expanded and its text was lost without a note; it is now a `ParseError`
+  with the XPath (exit 2).
+- `carfkit validate` / `validate()` crashed with `XMLSchemaValidateError`
+  ("Internal error in XML Schema validation") on such a file; it is now an `XML`
+  error finding with the XPath and line (exit 1, like malformed XML).
+- `parse_xml` on schema-invalid input: extra copies of a maxOccurs=1 element and
+  the second branch of the Individual/Entity choice are dropped with a note
+  (XPath) instead of silently; an `Amount` without `currCode` is a `ParseError`
+  at the XPath instead of a misleading JSON-path error in `build`.
+
+### Documentation
+- `docs/input-format.md`: timestamp forms, and that an explicit user `ref` takes
+  precedence over another user's index default with the same text (behaviour
+  unchanged since 0.3.0).
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

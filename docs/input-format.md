@@ -16,7 +16,7 @@ XSD validation after the build reports wrong codes.
 | `reporting_period` | yes | last day of the period, e.g. `2026-12-31` |
 | `message_type_indic` | no | `CARF701` (default), `CARF702`, `CARF703` |
 | `message_ref_id` | no | default: sending country + year + receiving country + random hex |
-| `timestamp` | no | ISO date-time; default: now |
+| `timestamp` | no | xsd:dateTime, e.g. `2027-03-15T09:45:30`, `2027-03-15T09:45:30.5Z`, `2027-03-15T09:45:30+05:00`: written to `Timestamp` exactly as given (fraction digits and UTC offset kept). Other ISO forms Python accepts (e.g. a space instead of `T`) are written as `yyyy-MM-DDThh:mm:ss[.nnn]` plus the offset if one was given; default: now |
 | `sending_entity_in`, `warning`, `contact` | no | strings |
 | `version` | no | `version` attribute of `CARF_OECD`; default `"1.5"`, `null` = none |
 | `test` | no | `true` = default DocTypeIndic `OECD11` instead of `OECD1` |
@@ -36,7 +36,7 @@ given explicitly and be unique across all bodies (the CSV `user_ref` refers to t
 
 ## `users[]`
 
-`ref` (used by the CSV; unique; default: the array index), `entity` or `individual`, optional `controlling_persons`
+`ref` (used by the CSV; unique; default: the array index; an explicit `ref` takes precedence over another user's index default with the same text, so give every user an explicit `ref` when you mix both), `entity` or `individual`, optional `controlling_persons`
 (`[{"types": ["CARF801"], "individual": {...}}]`, entities only), optional
 `transactions` (same keys as the CSV columns), DocSpec keys.
 

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.3.0).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.3.1).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -106,7 +106,7 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.0`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.1`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
@@ -287,7 +287,7 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
   confirmed these are genuine deviations from the OECD user guide (the files are
   synthetic parser fixtures, not real reports). Since v0.1.1 the identifier findings
   are warnings in the default domestic context and errors with `--context exchange`.
-- **XML -> JSON -> XML round trip (v0.3.0):** `to-json` + `build` reproduce the
+- **XML -> JSON -> XML round trip (v0.3.0, re-run for v0.3.1):** `to-json` + `build` reproduce the
   original message exactly (exclusive C14N, whitespace ignored) for 50 of the 57
   golden vectors, the realistic report, and all 15 parseable HMRC CARF test files
   (incl. the 10 MB file); the 7 other vectors differ only where intended (dropped

@@ -232,10 +232,20 @@ def _message_spec(parent: etree._Element, ms: MessageSpec) -> None:
 
 
 def _timestamp(ts: datetime) -> str:
-    # User guide format yyyy-MM-DD'T'hh:mm:ss[.nnn] (milliseconds on 3 digits).
+    # User guide format yyyy-MM-DD'T'hh:mm:ss[.nnn] (milliseconds on 3 digits). An
+    # aware datetime keeps its UTC offset ("Z" or +hh:mm, both valid xsd:dateTime)
+    # so the written instant is the same; a naive one is written without offset.
     base = ts.replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")
     if ts.microsecond:
         base += f".{ts.microsecond // 1000:03d}"
+    off = ts.utcoffset()
+    if off is not None:
+        if not off:
+            return base + "Z"
+        secs = int(off.total_seconds())
+        sign = "+" if secs >= 0 else "-"
+        hh, rest = divmod(abs(secs), 3600)
+        base += f"{sign}{hh:02d}:{rest // 60:02d}"
     return base
 
 

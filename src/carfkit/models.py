@@ -257,7 +257,8 @@ class MessageSpec:
     message_ref_id: str
     message_type_indic: str
     reporting_period: date
-    timestamp: datetime
+    #: datetime, or the xsd:dateTime text written as is (kept by the parser/JSON input)
+    timestamp: datetime | str
     sending_entity_in: str | None = None
     warning: str | None = None
     contact: str | None = None
