@@ -871,9 +871,11 @@ def _dec(el: etree._Element | None) -> Decimal | None:
     if el is None:
         return None
     try:
-        return Decimal((el.text or "").strip())
+        value = Decimal((el.text or "").strip())
     except InvalidOperation:
         return None
+    # NaN/Infinity parse as Decimal but cannot be compared; the XSD rejects them.
+    return value if value.is_finite() else None
 
 
 @rule(

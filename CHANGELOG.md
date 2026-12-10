@@ -3,6 +3,24 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.2.0] - 2026-12-10
+
+### Added
+- `carfkit validate --format {text,json,github,sarif}`: GitHub Actions annotations
+  and SARIF 2.1.0 output (`--json` still works).
+- `carfkit validate` accepts directories (all `*.xml` below) and wildcard patterns,
+  also where the shell does not expand them (Windows, quoted CI patterns).
+- GitHub Action (`action.yml`, composite) and pre-commit hook
+  (`.pre-commit-hooks.yaml`); see `docs/integrations.md`.
+- Seeded mutation-fuzz tests for the validator.
+
+### Fixed
+- `NaN`, `sNaN` and `Infinity` in `Amount`/`NumberofUnits`/`NumberofTransactions`
+  made rules TRX-001, TRX-004 (and others) fail with `InvalidOperation`; the
+  XSD still reports them, the business rules now skip non-finite values.
+- A well-formed XML file whose root element is not `CARF_OECD` in the CARF
+  namespace (HTML, other schemas) passed with `--no-xsd`; it is now an `XML` error.
+
 ## [0.1.1] - 2026-12-10
 
 ### Fixed

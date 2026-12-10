@@ -32,3 +32,13 @@ jobs:
         run: |
           carfkit build examples/dac8_de_2026.json --transactions examples/dac8_de_2026_transactions.csv -o out.xml
           carfkit validate out.xml
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the composite action on the example report
+        uses: ./
+        with:
+          files: examples/
+          strict: "true"

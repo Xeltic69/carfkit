@@ -8,6 +8,7 @@ from pathlib import Path
 from lxml import etree
 
 from .history import History
+from .models import NS_CARF
 from .rules import Context, Finding, run_rules, xpath_of
 from .schema import load_schema
 
@@ -104,6 +105,20 @@ def validate(
     if xsd:
         report.findings.extend(_xsd_findings(tree, schema or load_schema(schema_dir)))
         report.xsd_checked = True
+    root_name = f"{{{NS_CARF}}}CARF_OECD"
+    if tree.getroot().tag != root_name:
+        # Without this check a non-CARF document passes with --no-xsd (no rule matches it).
+        report.findings.append(
+            Finding(
+                "XML",
+                "error",
+                f"root element is {tree.getroot().tag!s}, expected {root_name}",
+                path=xpath_of(tree.getroot()),
+                line=tree.getroot().sourceline,
+                oecd_code="50007",
+            )
+        )
+        return report
     ctx = Context(tree.getroot(), context=context, environment=environment, history=history)
     report.findings.extend(run_rules(ctx))
     return report

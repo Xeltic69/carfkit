@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from lxml import etree
 from . import __version__
 from .builder import to_xml
 from .correction import CorrectionError, new_correction
+from .formats import to_github_annotations, to_sarif
 from .history import History
 from .inputs import InputError, load_input
 from .rules import RULES
@@ -28,12 +30,16 @@ from .validate import Report, validate
 DISCLAIMER = "carfkit is not tax or legal advice; national authorities may add rules."
 
 
-def _print_report(report: Report, out) -> None:
+def _print_summary(report: Report, out) -> None:
     status = "VALID" if report.ok else "INVALID"
     print(
         f"{report.source}: {status} ({len(report.errors)} errors, {len(report.warnings)} warnings)",
         file=out,
     )
+
+
+def _print_report(report: Report, out) -> None:
+    _print_summary(report, out)
     for f in report.findings:
         loc = f.path or ""
         if f.line:
@@ -53,7 +59,32 @@ def _require_files(paths: list[str]) -> None:
             raise UsageError(f"file not found: {p}")
 
 
+def _expand_inputs(patterns: list[str]) -> list[str]:
+    """Expand directories (all ``*.xml`` below them) and wildcard patterns.
+
+    The shell does not expand wildcards on Windows (cmd, PowerShell) and does not
+    when a pattern is quoted, e.g. in CI configuration or pre-commit.
+    """
+    out: list[str] = []
+    for pat in patterns:
+        path = Path(pat)
+        if path.is_dir():
+            found = sorted(str(p) for p in path.rglob("*.xml") if p.is_file())
+            if not found:
+                raise UsageError(f"no .xml files in directory: {pat}")
+            out.extend(found)
+        elif not path.exists() and any(c in pat for c in "*?["):
+            found = sorted(p for p in glob.glob(pat, recursive=True) if Path(p).is_file())
+            if not found:
+                raise UsageError(f"no files match: {pat}")
+            out.extend(found)
+        else:
+            out.append(pat)
+    return out
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
+    args.files = _expand_inputs(args.files)
     _require_files(args.prior + args.files)
     history = History.from_files([Path(p) for p in args.prior]) if args.prior else None
     reports = [
@@ -67,9 +98,18 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         )
         for f in args.files
     ]
-    if args.json:
+    fmt = "json" if args.json else args.format
+    if fmt == "json":
         payload = [r.to_dict() for r in reports]
         print(json.dumps(payload[0] if len(payload) == 1 else payload, indent=2))
+    elif fmt == "sarif":
+        print(to_sarif(reports))
+    elif fmt == "github":
+        annotations = to_github_annotations(reports)
+        if annotations:
+            print(annotations)
+        for r in reports:
+            _print_summary(r, sys.stdout)
     else:
         for r in reports:
             _print_report(r, sys.stdout)
@@ -166,8 +206,19 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     v = sub.add_parser("validate", help="validate CARF XML files (XSD + business rules)")
-    v.add_argument("files", nargs="+", help="CARF XML file(s)")
-    v.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    v.add_argument(
+        "files",
+        nargs="+",
+        help="CARF XML file(s); directories (all *.xml below) and wildcards are expanded",
+    )
+    v.add_argument("--json", action="store_true", help="same as --format json")
+    v.add_argument(
+        "--format",
+        choices=("text", "json", "github", "sarif"),
+        default="text",
+        help="output: text (default), json, github (GitHub Actions annotations), "
+        "sarif (SARIF 2.1.0, e.g. for code scanning)",
+    )
     v.add_argument(
         "--context",
         choices=("domestic", "exchange"),

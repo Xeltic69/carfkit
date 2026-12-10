@@ -1,0 +1,61 @@
+name: "carfkit validate"
+description: >-
+  Validate OECD CARF (EU DAC8) XML v1.5 files against the official XSD and the
+  carfkit business rules. Findings appear as annotations on the run.
+author: "Xeltic69 and contributors"
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  files:
+    description: >-
+      Space-separated files, directories (all *.xml below) or wildcard patterns.
+    required: true
+  context:
+    description: "domestic (RCASP -> own tax administration) or exchange (CA-to-CA)"
+    required: false
+    default: domestic
+  env:
+    description: "Optional: production or test (checks the OECD10-13 test codes)"
+    required: false
+    default: ""
+  prior:
+    description: "Optional space-separated earlier messages (oldest first) for correction checks"
+    required: false
+    default: ""
+  strict:
+    description: "true = warnings fail the step too"
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version used to run carfkit"
+    required: false
+    default: "3.13"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install carfkit
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+    - name: Fetch and verify the OECD CARF XSD
+      shell: bash
+      run: carfkit schema fetch
+    - name: Validate
+      shell: bash
+      env:
+        CARF_FILES: ${{ inputs.files }}
+        CARF_CONTEXT: ${{ inputs.context }}
+        CARF_ENV: ${{ inputs.env }}
+        CARF_PRIOR: ${{ inputs.prior }}
+        CARF_STRICT: ${{ inputs.strict }}
+      run: |
+        args=(validate --format github --context "$CARF_CONTEXT")
+        if [ -n "$CARF_ENV" ]; then args+=(--env "$CARF_ENV"); fi
+        if [ "$CARF_STRICT" = "true" ]; then args+=(--strict); fi
+        for p in $CARF_PRIOR; do args+=(--prior "$p"); done
+        # word splitting of the file list is intended
+        # shellcheck disable=SC2086
+        carfkit "${args[@]}" $CARF_FILES

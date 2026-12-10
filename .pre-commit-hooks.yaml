@@ -1,0 +1,7 @@
+- id: carfkit-validate
+  name: carfkit validate (CARF / DAC8 XML)
+  description: Validate OECD CARF XML v1.5 files against the XSD and business rules.
+  entry: carfkit validate
+  language: python
+  files: '\.xml$'
+  types: [xml]

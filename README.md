@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.1.1).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.2.0).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -92,7 +92,15 @@ carfkit new-correction report.xml --doc-ref-id DE2026RCASP-0001 --delete -o dele
 carfkit validate --prior report.xml correction.xml
 
 carfkit rules            # list all rules with IDs and references
+
+# whole folders and wildcards; output for CI
+carfkit validate reports/                        # every *.xml below reports/
+carfkit validate --format github reports/        # GitHub Actions annotations
+carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
+
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.2.0`) and a
+pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
 the exchange context. In the default domestic context the same file is `VALID`
@@ -264,6 +272,11 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
   confirmed these are genuine deviations from the OECD user guide (the files are
   synthetic parser fixtures, not real reports). Since v0.1.1 the identifier findings
   are warnings in the default domestic context and errors with `--context exchange`.
+- **Robustness:** seeded mutation fuzzing (deleted, duplicated, moved and
+  re-typed elements, wrong attributes, `NaN`/`Infinity`/garbage text, run with and
+  without XSD, both contexts, with and without `--prior`) is part of the test suite
+  and asserts that no rule crashes. It found one bug (non-finite amounts such as
+  `NaN` crashed TRX-001/TRX-004 and were reported only as a warning), fixed in 0.2.0.
 - **Performance:** HMRC's 10.5 MB file (7,747 CryptoUsers records) validates in
   about 4.4 s (XSD + all rules) on a Windows laptop with Python 3.10.
 
