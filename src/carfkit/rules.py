@@ -55,6 +55,9 @@ class Rule:
     reference: str
     oecd_code: str | None = None
     scope: str = "all"  # "all" | "exchange" (CA-to-CA messages only)
+    # Severity used in the domestic context (RCASP -> its tax administration) when it
+    # differs; e.g. identifier composition rules are stated for CA-to-CA exchanges.
+    domestic_severity: str | None = None
     needs_history: bool = False
     lint: bool = False
 
@@ -213,6 +216,7 @@ MSG_REF_RE = re.compile(r"^([A-Z]{2})(\d{4})([A-Z]{2})(.+)$")
     id="MSG-001",
     title="MessageRefId must start with sending country, reporting year, receiving country",
     severity="error",
+    domestic_severity="warning",
     oecd_code="50008",
     reference=(
         "UG I MessageRefID; UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM II.8"
@@ -360,6 +364,7 @@ def _docref_reused(ctx: Context) -> Iterator[Hit]:
     id="DOC-003",
     title="DocRefId must start with sending country and reporting year, then a unique id",
     severity="error",
+    domestic_severity="warning",
     oecd_code="80001",
     reference="UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM IIIb",
 )
@@ -983,6 +988,9 @@ def run_rules(ctx: Context) -> list[Finding]:
     findings: list[Finding] = []
     cache: dict = {}
     for r, fn in RULES:
+        severity = r.severity
+        if ctx.context == "domestic" and r.domestic_severity:
+            severity = r.domestic_severity
         if r.scope == "exchange" and ctx.context != "exchange":
             continue
         if r.needs_history and ctx.history is None:
@@ -992,7 +1000,7 @@ def run_rules(ctx: Context) -> list[Finding]:
                 findings.append(
                     Finding(
                         rule_id=r.id,
-                        severity=r.severity,
+                        severity=severity,
                         message=msg,
                         path=xpath_of(el, cache) if el is not None else None,
                         line=el.sourceline if el is not None else None,

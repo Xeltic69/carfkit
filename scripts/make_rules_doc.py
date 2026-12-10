@@ -12,6 +12,8 @@ lines = [
     "UG = OECD CARF XML Schema User Guide (July 2025, v1.5). SM = OECD CARF Status Message",
     "XML Schema User Guide (June 2025). *OECD code* = matching status-message error code.",
     "Scope `exchange` = only with `--context exchange`. *History* = needs `--prior` files.",
+    "MSG-001/DOC-003: the OECD identifier composition is stated for exchanges between tax",
+    "administrations, so carfkit reports it as a warning in the default domestic context.",
     "`lint` rules are carfkit sanity checks not stated in the OECD texts (warnings only).",
     "",
     "Schema validation findings use the ID `XSD` (OECD 50007); malformed XML uses `XML`.",
@@ -21,6 +23,8 @@ lines = [
 ]
 for r, _ in RULES:
     sev = r.severity + (" (lint)" if r.lint else "")
+    if r.domestic_severity:
+        sev += f" ({r.domestic_severity} in domestic context)"
     hist = "yes" if r.needs_history else ""
     lines.append(
         f"| {r.id} | {sev} | {r.oecd_code or ''} | {r.scope} | {hist} | {r.title} | {r.reference} |"

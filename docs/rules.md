@@ -5,13 +5,15 @@ Generated from `carfkit.rules` (`python scripts/make_rules_doc.py`; also `carfki
 UG = OECD CARF XML Schema User Guide (July 2025, v1.5). SM = OECD CARF Status Message
 XML Schema User Guide (June 2025). *OECD code* = matching status-message error code.
 Scope `exchange` = only with `--context exchange`. *History* = needs `--prior` files.
+MSG-001/DOC-003: the OECD identifier composition is stated for exchanges between tax
+administrations, so carfkit reports it as a warning in the default domestic context.
 `lint` rules are carfkit sanity checks not stated in the OECD texts (warnings only).
 
 Schema validation findings use the ID `XSD` (OECD 50007); malformed XML uses `XML`.
 
 | ID | Severity | OECD code | Scope | History | Rule | Reference |
 |---|---|---|---|---|---|---|
-| MSG-001 | error | 50008 | all |  | MessageRefId must start with sending country, reporting year, receiving country | UG I MessageRefID; UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM II.8 |
+| MSG-001 | error (warning in domestic context) | 50008 | all |  | MessageRefId must start with sending country, reporting year, receiving country | UG I MessageRefID; UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM II.8 |
 | MSG-002 | error | 50009 | all | yes | MessageRefId must not have been used by an earlier message | UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM II.9 |
 | MSG-003 | error | 80015 | all |  | CARFBody can be omitted only for nil reports (CARF703) | UG I MessageTypeIndic; SM IIIb |
 | MSG-004 | error |  | all |  | A nil report (CARF703) must not contain CryptoUsers | UG I MessageTypeIndic (CARF703 cases a and b) |
@@ -20,7 +22,7 @@ Schema validation findings use the ID `XSD` (OECD 50007); malformed XML uses `XM
 | MSG-007 | error | 60011 | all |  | New-data messages (CARF701) need CryptoUsers unless the RCASP reports OtherNexus | UG IV Crypto Users; SM IIIa |
 | DOC-001 | error | 80000 | all |  | DocRefId must be unique within the message | UG Corrections DocRefID; SM IIIb |
 | DOC-002 | error | 80000 | all | yes | DocRefId must not have been used in an earlier message | UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM IIIb |
-| DOC-003 | error | 80001 | all |  | DocRefId must start with sending country and reporting year, then a unique id | UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM IIIb |
+| DOC-003 | error (warning in domestic context) | 80001 | all |  | DocRefId must start with sending country and reporting year, then a unique id | UG Corrections 'Uniqueness of MessageRefID and DocRefID'; SM IIIb |
 | DOC-004 | error | 80004 | all |  | New data (OECD1) must not carry a CorrDocRefId | UG Corrections CorrDocRefID; SM IIIb |
 | DOC-005 | error | 80005 | all |  | Corrections (OECD2) and deletions (OECD3) must carry a CorrDocRefId | UG Corrections CorrDocRefID; SM IIIb |
 | DOC-006 | error | 80006 | all |  | CorrMessageRefId is forbidden in DocSpec | SM IIIb |
