@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.3.2).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.3.3).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -106,7 +106,7 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.2`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.3`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
@@ -131,8 +131,8 @@ valid-carf.xml: INVALID (4 errors, 0 warnings)
 |---|---|
 | 0 | OK: file(s) valid (warnings allowed unless `--strict`); command succeeded |
 | 1 | validation errors (or warnings with `--strict`); for `build`: the built file is invalid |
-| 2 | usage, input or file errors: missing/unreadable file, malformed JSON/CSV/prior XML, wrong input types (message names the field path) |
-| 3 | the CARF XSD is not available and could not be downloaded |
+| 2 | usage, input or file errors: missing/unreadable file, malformed JSON/CSV, a `--prior` file that is not well-formed or not a CARF message (message names the file), wrong input types (message names the field path) |
+| 3 | the CARF XSD is not available and could not be downloaded; also `schema fetch` / `install` / `info` failures (unreadable or oversized ZIP, SHA-256 mismatch, missing files) |
 | 4 | internal error: a bug in carfkit (please report it; `CARFKIT_DEBUG=1` shows the traceback) |
 
 ## Library usage
@@ -304,6 +304,10 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
   without XSD, both contexts, with and without `--prior`) is part of the test suite
   and asserts that no rule crashes. It found one bug (non-finite amounts such as
   `NaN` crashed TRX-001/TRX-004 and were reported only as a warning), fixed in 0.2.0.
+  Since v0.3.3 property-based tests ([Hypothesis](https://hypothesis.readthedocs.io/))
+  check that any JSON input that builds survives `to-json` + `build` byte for byte, and
+  that arbitrary bytes or element text never crash `validate`/`to-json`; a byte-damage
+  fuzzer over ZIP files found the `schema install` crashes fixed in 0.3.3.
 - **Performance:** HMRC's 10.5 MB file (7,747 CryptoUsers records) validates in
   about 4.4 s (XSD + all rules) on a Windows laptop with Python 3.10.
 

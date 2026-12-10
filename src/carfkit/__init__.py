@@ -6,7 +6,7 @@ Not tax or legal advice. National authorities may add rules on top of the OECD s
 from .builder import to_xml
 from .correction import new_correction
 from .export import message_to_dict, write_transactions_csv
-from .history import History
+from .history import History, HistoryError
 from .models import (
     RCASP,
     TIN,
@@ -30,7 +30,7 @@ from .models import (
 from .parse import ParseError, from_element, parse_xml
 from .validate import Report, validate
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"
 
 __all__ = [
     "RCASP",
@@ -43,6 +43,7 @@ __all__ = [
     "CryptoUser",
     "DocSpec",
     "History",
+    "HistoryError",
     "IdentificationNumber",
     "MessageSpec",
     "Organisation",

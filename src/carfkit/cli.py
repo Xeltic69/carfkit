@@ -16,7 +16,7 @@ from .builder import to_xml
 from .correction import CorrectionError, new_correction
 from .export import message_to_dict, write_transactions_csv
 from .formats import to_github_annotations, to_sarif
-from .history import History
+from .history import History, HistoryError
 from .inputs import InputError, load_input
 from .models import CARFMessage
 from .parse import ParseError, parse_xml
@@ -60,6 +60,8 @@ class UsageError(Exception):
 
 def _require_files(paths: list[str]) -> None:
     for p in paths:
+        if Path(p).is_dir():
+            raise UsageError(f"expected a file, got a directory: {p}")
         if not Path(p).is_file():
             raise UsageError(f"file not found: {p}")
 
@@ -236,10 +238,11 @@ def _cmd_schema(args: argparse.Namespace) -> int:
                 else "status: " + "; ".join(problems)
             )
             print(f"official source: {OFFICIAL_PAGE_URL}")
-            return 1 if problems else 0
+            # Exit 3 like every other command when the XSD is not available.
+            return 3 if problems else 0
     except SchemaError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return 3
     return 0
 
 
@@ -379,11 +382,15 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as exc:
         print(f"error: invalid input: {exc}", file=sys.stderr)
         return 2
-    except (UsageError, CorrectionError, ParseError) as exc:
+    except (UsageError, CorrectionError, ParseError, HistoryError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except etree.XMLSyntaxError as exc:
-        print(f"error: cannot parse XML: {exc}", file=sys.stderr)
+        hint = ""
+        if "Excessive depth" in str(exc):
+            # libxml2's default limit; a CARF message is nested about 10 levels deep.
+            hint = " (elements are nested more than 256 levels deep; this is not a CARF message)"
+        print(f"error: cannot parse XML: {exc}{hint}", file=sys.stderr)
         return 2
     except OSError as exc:
         where = f"{exc.filename}: " if exc.filename else ""

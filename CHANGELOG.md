@@ -3,6 +3,41 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.3.3] - 2026-12-10
+
+### Fixed
+- `carfkit schema install <file>` crashed with exit 4 ("internal error: BadZipFile")
+  when the file is not a ZIP, e.g. the HTML error page a refused browser download
+  saves. A byte-damage fuzzer found more crashes on damaged ZIPs (`zlib.error`,
+  `EOFError`, `ValueError: negative seek value`). Every unreadable ZIP is now a
+  `SchemaError` naming the file. ZIP members named like an XSD file but larger than
+  4 MB are rejected before decompression, so a ZIP bomb cannot exhaust memory. The
+  official files are well below 1 MB.
+- `validate --prior` accepted a file that is not a CARF message (another XML root
+  such as a CRS report, or a CARF root without `MessageSpec/MessageRefId`). The
+  history then stayed empty, the cross-message rules checked nothing and the report
+  said VALID (exit 0). This is now exit 2 with `prior message <file>: root element
+  is ..., expected {urn:oecd:ties:carf:v1}CARF_OECD`. Entity references in a prior
+  file are rejected the same way. A prior file that is not well-formed XML names
+  the file too. Library: `History.from_files` raises the new `carfkit.HistoryError`.
+- A directory passed where a file is expected (`build`, `--transactions`, ...) was
+  reported as "file not found". It is now reported as "expected a file, got a
+  directory".
+- `to-json` on XML nested deeper than 256 levels printed only
+  libxml2's "use XML_PARSE_HUGE option". The message now explains the limit.
+
+### Changed
+- `carfkit schema fetch` / `install` / `info` failures exit with code 3 ("CARF XSD not
+  available"), as the exit-code table documents, instead of 1 (which means
+  "validation errors").
+
+### Added
+- Property-based tests with Hypothesis (new dev dependency). They check that any
+  edited JSON input either raises `InputError` or builds XML that `to-json` + `build`
+  reproduces byte for byte with no notes, and that arbitrary bytes or element text
+  never crash `validate` or `parse_xml`. A seeded fuzzer checks damaged and truncated
+  ZIP files for `schema install`. There are 17 new tests (280 -> 297).
+
 ## [0.3.2] - 2026-12-10
 
 ### Fixed

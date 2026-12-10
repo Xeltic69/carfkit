@@ -7,7 +7,7 @@ carfkit validates files the RCASP produces, so the natural places to run it are 
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: Xeltic69/carfkit@v0.3.2
+- uses: Xeltic69/carfkit@v0.3.3
   with:
     files: reports/            # files, directories (all *.xml below) or wildcards
     context: domestic          # or: exchange
@@ -34,7 +34,7 @@ Paths in annotations are relative to the current directory (the workspace).
 ```yaml
 repos:
   - repo: https://github.com/Xeltic69/carfkit
-    rev: v0.3.2
+    rev: v0.3.3
     hooks:
       - id: carfkit-validate
         files: ^reports/.*\.xml$     # restrict to your CARF files; the default matches every .xml

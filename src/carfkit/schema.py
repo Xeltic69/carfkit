@@ -103,13 +103,39 @@ def _write_files(files: dict[str, bytes], target: Path) -> Path:
     return target
 
 
-def _files_from_zip(data: bytes) -> dict[str, bytes]:
+#: The official XSD files are well below 1 MB each; a larger ZIP member with one of
+#: their names cannot match the pinned hash and is not decompressed (ZIP bombs).
+MAX_XSD_BYTES = 4 * 1024 * 1024
+
+
+def _files_from_zip(data: bytes, source: str = "ZIP") -> dict[str, bytes]:
     files = {}
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        for info in zf.infolist():
-            base = info.filename.rsplit("/", 1)[-1]
-            if base in FILE_SHA256:
-                files[base] = zf.read(info)
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for info in zf.infolist():
+                base = info.filename.replace("\\", "/").rsplit("/", 1)[-1]
+                if base not in FILE_SHA256 or info.is_dir():
+                    continue
+                if info.file_size > MAX_XSD_BYTES:
+                    raise SchemaError(
+                        f"{source}: {info.filename} is {info.file_size} bytes, larger than "
+                        f"any official CARF XSD file ({MAX_XSD_BYTES} bytes at most)"
+                    )
+                with zf.open(info) as member:
+                    content = member.read(MAX_XSD_BYTES + 1)
+                if len(content) > MAX_XSD_BYTES:
+                    raise SchemaError(f"{source}: {info.filename} is larger than declared")
+                files[base] = content
+    except SchemaError:
+        raise
+    except Exception as exc:
+        # A damaged or hostile ZIP raises many types from zipfile: BadZipFile, zlib.error,
+        # EOFError (truncated), NotImplementedError (compression method), RuntimeError
+        # (encrypted), ValueError (negative seek from a corrupt offset), ...  Nothing from
+        # it is used unless the SHA-256 matches, so every failure means "unreadable".
+        raise SchemaError(
+            f"{source}: not a readable ZIP file ({type(exc).__name__}: {exc})"
+        ) from exc
     return files
 
 
@@ -120,8 +146,11 @@ def install_from_path(source: Path, target: Path | None = None) -> Path:
     if source.is_dir():
         files = {n: (source / n).read_bytes() for n in FILE_SHA256 if (source / n).is_file()}
     else:
-        files = _files_from_zip(source.read_bytes())
-    return _write_files(files, target)
+        files = _files_from_zip(source.read_bytes(), str(source))
+    try:
+        return _write_files(files, target)
+    except SchemaError as exc:
+        raise SchemaError(f"{source}: {exc}") from exc
 
 
 def _http_get(url: str, timeout: float = 30.0) -> bytes:
@@ -145,7 +174,7 @@ def fetch_schema(
         if _sha256(data) != ZIP_SHA256:
             # The ZIP may be re-packed; the per-file hashes are what matters.
             errors.append("official ZIP hash differs from the pinned value; checking files")
-        return _write_files(_files_from_zip(data), target)
+        return _write_files(_files_from_zip(data, OFFICIAL_ZIP_URL), target)
     except Exception as exc:  # noqa: BLE001 - try the next source
         errors.append(f"official OECD ZIP: {exc}")
     if use_mirrors:

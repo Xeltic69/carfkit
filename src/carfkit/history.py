@@ -12,10 +12,33 @@ from pathlib import Path
 
 from lxml import etree
 
+from .models import NS_CARF
 from .rules import CORR, DELETE, NEW, RESEND, Context
 
 # Same safety settings as validate/parse: no DTD entity expansion, no network access.
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)
+
+
+class HistoryError(ValueError):
+    """An earlier (``--prior``) message cannot be used: not well-formed, not CARF, ..."""
+
+
+def check_prior_root(root: etree._Element, source: str = "prior message") -> None:
+    """Raise :class:`HistoryError` unless ``root`` can serve as an earlier CARF message.
+
+    A wrong file passed as history (a CRS/FATCA report, any other XML) would otherwise
+    give an empty history, and the cross-message rules would pass without checking.
+    """
+    expected = f"{{{NS_CARF}}}CARF_OECD"
+    if root.tag != expected:
+        raise HistoryError(f"{source}: root element is {root.tag!s}, expected {expected}")
+    for ent in root.iter(etree.Entity):
+        raise HistoryError(
+            f"{source}: entity reference {ent.text} (line {ent.sourceline}) is not supported "
+            "(DTD entities are not expanded); write the text itself"
+        )
+    if not root.findtext(f"{{{NS_CARF}}}MessageSpec/{{{NS_CARF}}}MessageRefId", "").strip():
+        raise HistoryError(f"{source}: MessageSpec/MessageRefId is missing or empty")
 
 
 @dataclass
@@ -35,9 +58,19 @@ class History:
 
     @classmethod
     def from_files(cls, paths: list[Path]) -> History:
+        """Rebuild the state from earlier message files, oldest first.
+
+        Raises :class:`HistoryError` for a file that is not well-formed XML or not a
+        usable CARF message, and ``OSError`` for file access errors.
+        """
         hist = cls()
         for p in paths:
-            hist.add(etree.parse(str(p), _PARSER).getroot())
+            try:
+                root = etree.parse(str(p), _PARSER).getroot()
+            except etree.XMLSyntaxError as exc:
+                raise HistoryError(f"prior message {p}: not well-formed XML: {exc.msg}") from exc
+            check_prior_root(root, f"prior message {p}")
+            hist.add(root)
         return hist
 
     def _key(self, doc_ref_id: str) -> str:
