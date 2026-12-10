@@ -1,0 +1,346 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CARF_OECD xmlns="urn:oecd:ties:carf:v1" xmlns:stf="urn:oecd:ties:carfstf:v5" version="1.5">
+  <MessageSpec>
+    <SendingEntityIN>EXAMPLE-RCASP-0001</SendingEntityIN>
+    <TransmittingCountry>DE</TransmittingCountry>
+    <ReceivingCountry>DE</ReceivingCountry>
+    <MessageType>CARF</MessageType>
+    <Contact>Example Crypto Exchange GmbH, tax reporting team</Contact>
+    <MessageRefId>DE2026DE0001EXAMPLECASP</MessageRefId>
+    <MessageTypeIndic>CARF701</MessageTypeIndic>
+    <ReportingPeriod>2026-12-31</ReportingPeriod>
+    <Timestamp>2027-03-15T09:45:30</Timestamp>
+  </MessageSpec>
+  <CARFBody>
+    <RCASP>
+      <RCASP_ID>
+        <Entity>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">1234567890123</TIN>
+          <IN issuedBy="DE" INType="LEI">5299000EXAMPLE000001</IN>
+          <Name>Example Crypto Exchange GmbH</Name>
+          <Address legalAddressType="OECD304">
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Beispielstrasse</Street>
+              <BuildingIdentifier>1</BuildingIdentifier>
+              <PostCode>10115</PostCode>
+              <City>Berlin</City>
+            </AddressFix>
+          </Address>
+        </Entity>
+      </RCASP_ID>
+      <Nexus>CARF906</Nexus>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026RCASP-0001</stf:DocRefId>
+      </DocSpec>
+    </RCASP>
+    <CryptoUsers>
+      <UserID>
+        <Individual>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">12345678901</TIN>
+          <Name nameType="OECD202">
+            <FirstName>Anna</FirstName>
+            <LastName>Beispiel</LastName>
+          </Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Hauptstrasse</Street>
+              <BuildingIdentifier>5</BuildingIdentifier>
+              <PostCode>80331</PostCode>
+              <City>Muenchen</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1985-04-12</BirthDate>
+            <BirthPlace>
+              <City>Hamburg</City>
+              <CountryInfo>
+                <CountryCode>DE</CountryCode>
+              </CountryInfo>
+            </BirthPlace>
+          </BirthInfo>
+        </Individual>
+      </UserID>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatIn>
+          <NumberofTransactions>12</NumberofTransactions>
+          <Amount currCode="EUR">48250.00</Amount>
+          <NumberofUnits>0.812345</NumberofUnits>
+        </CryptoFiatIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatOut>
+          <NumberofTransactions>3</NumberofTransactions>
+          <Amount currCode="EUR">15120.50</Amount>
+          <NumberofUnits>0.25</NumberofUnits>
+        </CryptoFiatOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoToCryptoIn>
+          <NumberofTransactions>4</NumberofTransactions>
+          <Amount currCode="EUR">6100.10</Amount>
+          <NumberofUnits>2.1</NumberofUnits>
+        </CryptoToCryptoIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoToCryptoOut>
+          <NumberofTransactions>4</NumberofTransactions>
+          <Amount currCode="EUR">6098.00</Amount>
+          <NumberofUnits>0.1</NumberofUnits>
+        </CryptoToCryptoOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoTransferIn>
+          <TransferType>CARF502</TransferType>
+          <NumberofTransactions>52</NumberofTransactions>
+          <Amount currCode="EUR">410.37</Amount>
+          <NumberofUnits>0.143</NumberofUnits>
+        </CryptoTransferIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoToCryptoOut>
+          <ExchangeType>CARF401</ExchangeType>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">1200.00</Amount>
+          <NumberofUnits>0.4</NumberofUnits>
+        </CryptoToCryptoOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <TransferWallet>
+          <Amount currCode="EUR">9800.00</Amount>
+          <NumberofUnits>0.15</NumberofUnits>
+        </TransferWallet>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026USER-0001</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+    <CryptoUsers>
+      <UserID>
+        <Individual>
+          <ResCountryCode>FR</ResCountryCode>
+          <ResCountryCode>BE</ResCountryCode>
+          <TIN issuedBy="FR">1234567890123</TIN>
+          <TIN issuedBy="BE">85010112345</TIN>
+          <Name>
+            <FirstName>Luc</FirstName>
+            <LastName>Exemple</LastName>
+          </Name>
+          <Address>
+            <CountryCode>FR</CountryCode>
+            <AddressFix>
+              <Street>Rue de l'Exemple</Street>
+              <BuildingIdentifier>12</BuildingIdentifier>
+              <PostCode>75001</PostCode>
+              <City>Paris</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1990-09-30</BirthDate>
+          </BirthInfo>
+        </Individual>
+      </UserID>
+      <RelevantTransactions>
+        <CryptoAsset>USD Coin</CryptoAsset>
+        <CryptoFiatIn>
+          <NumberofTransactions>2</NumberofTransactions>
+          <Amount currCode="EUR">20000.00</Amount>
+          <NumberofUnits>21650.123456</NumberofUnits>
+        </CryptoFiatIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>USD Coin</CryptoAsset>
+        <CryptoTransferOut>
+          <TransferType>CARF601</TransferType>
+          <NumberofTransactions>2</NumberofTransactions>
+          <Amount currCode="EUR">10000.00</Amount>
+          <NumberofUnits>10820</NumberofUnits>
+        </CryptoTransferOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Solana</CryptoAsset>
+        <CryptoTransferIn>
+          <TransferType>CARF501</TransferType>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">85.20</Amount>
+          <NumberofUnits>0.6</NumberofUnits>
+          <AltValuation>CARF1002</AltValuation>
+        </CryptoTransferIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>USD Coin</CryptoAsset>
+        <RRPT>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">55000.00</Amount>
+          <NumberofUnits>59500</NumberofUnits>
+        </RRPT>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026USER-0002</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+    <CryptoUsers>
+      <UserID>
+        <Individual>
+          <ResCountryCode>PT</ResCountryCode>
+          <TIN unknown="true">NOTIN</TIN>
+          <Name>
+            <FirstName>Maria</FirstName>
+            <LastName>Exemplo</LastName>
+          </Name>
+          <Address>
+            <CountryCode>PT</CountryCode>
+            <AddressFix>
+              <City>Lisboa</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1978-01-20</BirthDate>
+          </BirthInfo>
+        </Individual>
+      </UserID>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatIn>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">950.00</Amount>
+          <NumberofUnits>0.0123</NumberofUnits>
+        </CryptoFiatIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoTransferIn>
+          <TransferType>CARF505</TransferType>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">1500.00</Amount>
+          <NumberofUnits>0.02</NumberofUnits>
+        </CryptoTransferIn>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026USER-0003</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+    <CryptoUsers>
+      <UserID>
+        <Entity>
+          <ResCountryCode>NL</ResCountryCode>
+          <TIN issuedBy="NL">NL123456789B01</TIN>
+          <IN issuedBy="NL" INType="BRN">12345678</IN>
+          <Name>Voorbeeld Holding B.V.</Name>
+          <Address legalAddressType="OECD304">
+            <CountryCode>NL</CountryCode>
+            <AddressFix>
+              <Street>Voorbeeldweg</Street>
+              <BuildingIdentifier>7</BuildingIdentifier>
+              <PostCode>1011 AB</PostCode>
+              <City>Amsterdam</City>
+            </AddressFix>
+          </Address>
+        </Entity>
+      </UserID>
+      <ControllingPerson>
+        <Individual>
+          <ResCountryCode>NL</ResCountryCode>
+          <TIN issuedBy="NL">123456782</TIN>
+          <Name>
+            <FirstName>Jan</FirstName>
+            <LastName>Voorbeeld</LastName>
+          </Name>
+          <Address>
+            <CountryCode>NL</CountryCode>
+            <AddressFix>
+              <City>Utrecht</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1970-06-01</BirthDate>
+          </BirthInfo>
+        </Individual>
+        <CtrlgPersonType>CARF801</CtrlgPersonType>
+      </ControllingPerson>
+      <ControllingPerson>
+        <Individual>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">98765432109</TIN>
+          <Name>
+            <FirstName>Klaus</FirstName>
+            <LastName>Muster</LastName>
+          </Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <City>Koeln</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1965-11-23</BirthDate>
+          </BirthInfo>
+        </Individual>
+        <CtrlgPersonType>CARF801</CtrlgPersonType>
+        <CtrlgPersonType>CARF803</CtrlgPersonType>
+      </ControllingPerson>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatIn>
+          <NumberofTransactions>5</NumberofTransactions>
+          <Amount currCode="EUR">250000.00</Amount>
+          <NumberofUnits>4.2</NumberofUnits>
+        </CryptoFiatIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoToCryptoOut>
+          <ExchangeType>CARF404</ExchangeType>
+          <NumberofTransactions>2</NumberofTransactions>
+          <Amount currCode="EUR">60000.00</Amount>
+          <NumberofUnits>1</NumberofUnits>
+        </CryptoToCryptoOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoToCryptoIn>
+          <ExchangeType>CARF404</ExchangeType>
+          <NumberofTransactions>2</NumberofTransactions>
+          <Amount currCode="EUR">59950.00</Amount>
+          <NumberofUnits>25</NumberofUnits>
+        </CryptoToCryptoIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoTransferOut>
+          <TransferType>CARF602</TransferType>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">12000.00</Amount>
+          <NumberofUnits>5</NumberofUnits>
+          <AltValuation>CARF1003</AltValuation>
+        </CryptoTransferOut>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoFiatOut>
+          <NumberofTransactions>3</NumberofTransactions>
+          <Amount currCode="EUR">30500.75</Amount>
+          <NumberofUnits>12.5</NumberofUnits>
+        </CryptoFiatOut>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026USER-0004</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+  </CARFBody>
+</CARF_OECD>

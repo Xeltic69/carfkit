@@ -1,0 +1,19 @@
+user_ref,crypto_asset,category,number_of_transactions,amount,currency,units,exchange_type,transfer_type,alt_valuation
+u-anna,Bitcoin,CryptoFiatIn,12,48250.00,EUR,0.812345,,,
+u-anna,Bitcoin,CryptoFiatOut,3,15120.50,EUR,0.25,,,
+u-anna,Ether,CryptoToCryptoIn,4,6100.10,EUR,2.1,,,
+u-anna,Bitcoin,CryptoToCryptoOut,4,6098.00,EUR,0.1,,,
+u-anna,Ether,CryptoTransferIn,52,410.37,EUR,0.143,,CARF502,
+u-anna,Ether,CryptoToCryptoOut,1,1200.00,EUR,0.4,CARF401,,
+u-anna,Bitcoin,TransferWallet,,9800.00,EUR,0.15,,,
+u-luc,USD Coin,CryptoFiatIn,2,20000.00,EUR,21650.123456,,,
+u-luc,USD Coin,CryptoTransferOut,2,10000.00,EUR,10820,,CARF601,
+u-luc,Solana,CryptoTransferIn,1,85.20,EUR,0.6,,CARF501,CARF1002
+u-luc,USD Coin,RRPT,1,55000.00,EUR,59500,,,
+u-maria,Bitcoin,CryptoFiatIn,1,950.00,EUR,0.0123,,,
+u-maria,Bitcoin,CryptoTransferIn,1,1500.00,EUR,0.02,,CARF505,
+e-holding,Bitcoin,CryptoFiatIn,5,250000.00,EUR,4.2,,,
+e-holding,Bitcoin,CryptoToCryptoOut,2,60000.00,EUR,1,CARF404,,
+e-holding,Ether,CryptoToCryptoIn,2,59950.00,EUR,25,CARF404,,
+e-holding,Ether,CryptoTransferOut,1,12000.00,EUR,5,,CARF602,CARF1003
+e-holding,Ether,CryptoFiatOut,3,30500.75,EUR,12.5,,,

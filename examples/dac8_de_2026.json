@@ -1,0 +1,100 @@
+{
+  "message": {
+    "transmitting_country": "DE",
+    "receiving_country": "DE",
+    "reporting_period": "2026-12-31",
+    "message_type_indic": "CARF701",
+    "message_ref_id": "DE2026DE0001EXAMPLECASP",
+    "timestamp": "2027-03-15T09:45:30",
+    "sending_entity_in": "EXAMPLE-RCASP-0001",
+    "contact": "Example Crypto Exchange GmbH, tax reporting team"
+  },
+  "rcasp": {
+    "entity": {
+      "res_country_code": "DE",
+      "tin": {"value": "1234567890123", "issued_by": "DE"},
+      "ins": [{"value": "5299000EXAMPLE000001", "issued_by": "DE", "in_type": "LEI"}],
+      "name": "Example Crypto Exchange GmbH",
+      "address": {"country_code": "DE", "street": "Beispielstrasse", "building_identifier": "1",
+                  "post_code": "10115", "city": "Berlin", "legal_address_type": "OECD304"}
+    },
+    "nexus": "CARF906",
+    "doc_ref_id": "DE2026RCASP-0001"
+  },
+  "users": [
+    {
+      "ref": "u-anna",
+      "doc_ref_id": "DE2026USER-0001",
+      "individual": {
+        "res_country_code": "DE",
+        "tin": {"value": "12345678901", "issued_by": "DE"},
+        "names": [{"first_name": "Anna", "last_name": "Beispiel", "name_type": "OECD202"}],
+        "address": {"country_code": "DE", "street": "Hauptstrasse", "building_identifier": "5",
+                    "post_code": "80331", "city": "Muenchen"},
+        "birth_date": "1985-04-12",
+        "birth_place": {"city": "Hamburg", "country_code": "DE"}
+      }
+    },
+    {
+      "ref": "u-luc",
+      "doc_ref_id": "DE2026USER-0002",
+      "individual": {
+        "res_country_codes": ["FR", "BE"],
+        "tins": [{"value": "1234567890123", "issued_by": "FR"}, {"value": "85010112345", "issued_by": "BE"}],
+        "first_name": "Luc",
+        "last_name": "Exemple",
+        "address": {"country_code": "FR", "street": "Rue de l'Exemple", "building_identifier": "12",
+                    "post_code": "75001", "city": "Paris"},
+        "birth_date": "1990-09-30"
+      }
+    },
+    {
+      "ref": "u-maria",
+      "doc_ref_id": "DE2026USER-0003",
+      "individual": {
+        "res_country_code": "PT",
+        "tin": "NOTIN",
+        "first_name": "Maria",
+        "last_name": "Exemplo",
+        "address": {"country_code": "PT", "city": "Lisboa"},
+        "birth_date": "1978-01-20"
+      }
+    },
+    {
+      "ref": "e-holding",
+      "doc_ref_id": "DE2026USER-0004",
+      "entity": {
+        "res_country_code": "NL",
+        "tin": {"value": "NL123456789B01", "issued_by": "NL"},
+        "ins": [{"value": "12345678", "issued_by": "NL", "in_type": "BRN"}],
+        "name": "Voorbeeld Holding B.V.",
+        "address": {"country_code": "NL", "street": "Voorbeeldweg", "building_identifier": "7",
+                    "post_code": "1011 AB", "city": "Amsterdam", "legal_address_type": "OECD304"}
+      },
+      "controlling_persons": [
+        {
+          "types": ["CARF801"],
+          "individual": {
+            "res_country_code": "NL",
+            "tin": {"value": "123456782", "issued_by": "NL"},
+            "first_name": "Jan",
+            "last_name": "Voorbeeld",
+            "address": {"country_code": "NL", "city": "Utrecht"},
+            "birth_date": "1970-06-01"
+          }
+        },
+        {
+          "types": ["CARF801", "CARF803"],
+          "individual": {
+            "res_country_code": "DE",
+            "tin": {"value": "98765432109", "issued_by": "DE"},
+            "first_name": "Klaus",
+            "last_name": "Muster",
+            "address": {"country_code": "DE", "city": "Koeln"},
+            "birth_date": "1965-11-23"
+          }
+        }
+      ]
+    }
+  ]
+}
