@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal
 
 from lxml import etree
 
@@ -42,9 +42,19 @@ def _opt(parent: etree._Element, tag: str, text: str | None) -> None:
         _c(parent, tag, text)
 
 
+def _precision(d: Decimal, places: int) -> Context:
+    """A context precise enough to quantize ``d`` to ``places`` fraction digits.
+
+    The default context (28 digits) raises InvalidOperation for larger amounts,
+    and the schema's xsd:decimal amounts have no digit limit.
+    """
+    return Context(prec=max(28, d.adjusted() + places + 2))
+
+
 def format_amount(value: Decimal | float | int | str) -> str:
     """Amounts carry exactly two fractional digits (user guide, Amount). Rounds half-up."""
-    return str(Decimal(str(value)).quantize(TWO_DP, rounding=ROUND_HALF_UP))
+    d = Decimal(str(value))
+    return str(d.quantize(TWO_DP, rounding=ROUND_HALF_UP, context=_precision(d, 2)))
 
 
 def format_units(value: Decimal | float | int | str) -> str:
@@ -52,7 +62,7 @@ def format_units(value: Decimal | float | int | str) -> str:
     d = Decimal(str(value))
     exponent = d.as_tuple().exponent
     if isinstance(exponent, int) and exponent < -6:
-        d = d.quantize(SIX_DP, rounding=ROUND_HALF_UP)
+        d = d.quantize(SIX_DP, rounding=ROUND_HALF_UP, context=_precision(d, 6))
     return format(d, "f")
 
 

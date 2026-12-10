@@ -30,7 +30,7 @@ from .models import (
 from .parse import ParseError, from_element, parse_xml
 from .validate import Report, validate
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 
 __all__ = [
     "RCASP",

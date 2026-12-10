@@ -3,6 +3,42 @@
 All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+- `parse_xml` / `to-json` truncated leaf text without a note: only the text before
+  the first processing instruction or child element was read, so the schema-valid
+  `<City>Ber<?keep x?>lin</City>` became `"Ber"`. Text around processing
+  instructions is now kept (`"Berlin"`); a child element inside a text-only element
+  (schema-invalid) is dropped with a note and the surrounding text is kept.
+- `parse_xml`: attributes the XSD does not declare were dropped silently on most
+  leaf elements (`AddressFix` parts, `MessageSpec`, `DocSpec`, `CryptoAsset`,
+  `ResCountryCode`, ...); every element is now checked against the attributes
+  `CARFXML_v1.5.xsd` declares for it, and the others are noted.
+- `parse_xml`: an element in the wrong namespace (e.g. `stf:City`, or a CARF-namespace
+  `DocRefId`) was accepted and rebuilt in the right one; it is now dropped with a note
+  (a required one then gives the usual `missing ...` error). Only the `DocSpec`
+  children are in the `stf` namespace (`oecdcarftypes_v5.0.xsd`).
+- `parse_xml`: amounts and units outside the `xsd:decimal` lexical form (exponents
+  such as `1.5E2` or `1e5000`, `1_000`, `NaN`) were accepted and normalised; they are
+  now a `ParseError` with the XPath. `NumberofTransactions` and dates are checked
+  against `xsd:integer` / `YYYY-MM-DD` the same way (`1_000`, `19850412` rejected).
+- `carfkit new-correction --json` dropped content the model does not carry (e.g.
+  `Nationality`) without a message; it now prints the same `note:` lines as `to-json`.
+- `build` crashed with `decimal.InvalidOperation` on amounts or units with more than
+  28 significant digits; they are now rounded with enough precision. Numbers with more
+  than 100 integer digits are rejected as implausible (JSON/CSV input and XML).
+- Hostile and malformed input never crashes: an unexpected exception is reported as
+  exit code 4 ("internal error", with a link to the issue tracker; `CARFKIT_DEBUG=1`
+  shows the traceback) instead of a traceback with exit 1. `new-correction` gives a
+  clear error for a prior message with a non-CARF root, entity references, a missing
+  `MessageSpec`/`DocSpec` or empty DocRefIds; history and prior files are parsed with
+  the same no-entity/no-network settings as `validate`.
+- JSON input in UTF-16/32 with a BOM (Windows PowerShell 5 `>`) or with a UTF-8 BOM is
+  accepted; non-UTF-8 JSON/CSV names the byte and line; characters XML 1.0 cannot
+  carry (NUL, other control characters, lone surrogates) are an input error with the
+  field path or CSV row.
+
 ## [0.3.1] - 2026-12-10
 
 ### Fixed

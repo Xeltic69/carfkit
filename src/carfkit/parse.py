@@ -7,8 +7,14 @@ only such content in a schema-valid file is ``Nationality`` and ``CorrMessageRef
 which the user guide says are not to be provided under CARF (rules PTY-005, DOC-006),
 and a ``RelevantTransactions`` element without any transaction category. In
 schema-invalid input, extra copies of a maxOccurs=1 element and the second branch of
-an Individual/Entity choice are dropped with a note; a missing ``currCode`` and
-entity references (``&name;``, not expanded) raise :class:`ParseError`.
+an Individual/Entity choice are dropped with a note, and so are attributes the
+XSD does not declare on an element, elements in the wrong namespace (only the
+``DocSpec`` children are in the ``stf`` namespace) and child elements inside a
+text-only element (their text is not part of the value). A missing ``currCode``,
+entity references (``&name;``, not expanded) and numbers or dates outside the
+``xsd:decimal`` / ``xsd:integer`` / ``xsd:date`` lexical forms (``1.5E2``)
+raise :class:`ParseError`. Processing instructions are ignored; the text around
+them is kept (``Ber<?pi?>lin`` reads as ``Berlin``).
 
 Values are kept as written where the models allow it (``Timestamp`` stays a string,
 amounts and units are :class:`~decimal.Decimal`). Re-serialising with
@@ -19,6 +25,7 @@ and category are merged into one (both allowed by the XSD and the user guide).
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -27,6 +34,7 @@ from lxml import etree
 
 from .models import (
     CATEGORIES,
+    MAX_INTEGER_DIGITS,
     NS_CARF,
     NS_STF,
     RCASP,
@@ -60,6 +68,32 @@ _NOT_PROVIDED = {
 }
 
 
+#: Elements of the ``stf`` namespace (``oecdcarftypes_v5.0.xsd``, ``DocSpec_Type``);
+#: every other element is in the CARF namespace.
+_STF_NAMES = frozenset({"DocTypeIndic", "DocRefId", "CorrDocRefId", "CorrMessageRefId"})
+
+#: Attributes declared on text-only elements in ``CARFXML_v1.5.xsd`` (by local name;
+#: ``Name`` here is the organisation name, a person ``Name`` is not text-only).
+_LEAF_ATTRS: dict[str, tuple[str, ...]] = {
+    "TIN": ("issuedBy", "unknown"),
+    "IN": ("issuedBy", "INType"),
+    "IIN": ("issuedBy",),
+    "FirstName": ("xnlNameType",),
+    "MiddleName": ("xnlNameType",),
+    "NamePrefix": ("xnlNameType",),
+    "LastName": ("xnlNameType",),
+    "Name": ("nameType",),
+    "Amount": ("currCode",),
+}
+
+# Lexical spaces (XML Schema 1.1 Part 2, 3.3.3 decimal, 3.4.13 integer, 3.3.9 date);
+# Python's Decimal()/int()/date.fromisoformat() also accept exponents, "_" and other
+# forms the schema rejects. Leading/trailing whitespace is collapsed before matching.
+_DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+_INTEGER = re.compile(r"[+-]?[0-9]+")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
 class ParseError(ValueError):
     """The XML cannot be mapped to the models; the message starts with the XPath."""
 
@@ -80,15 +114,25 @@ class _Parser:
         out: dict[str, list[etree._Element]] = {k: [] for k in known}
         for child in el.iterchildren(etree.Element):
             q = etree.QName(child)
-            if q.namespace in (NS_CARF, NS_STF) and q.localname in out:
+            expected = NS_STF if q.localname in _STF_NAMES else NS_CARF
+            if q.namespace == expected and q.localname in out:
                 out[q.localname].append(child)
+            elif q.localname in out and q.namespace != expected:
+                self.notes.append(
+                    f"{self.where(child)}: dropped element {q.localname}: in namespace "
+                    f"{q.namespace or '(none)'}, expected {expected}"
+                )
             else:
                 reason = _NOT_PROVIDED.get(child.tag, "not part of the carfkit model")
                 self.notes.append(f"{self.where(child)}: dropped element {q.localname}: {reason}")
+        self.check_attrs(el, attrs)
+        return out
+
+    def check_attrs(self, el: etree._Element, attrs: tuple[str, ...]) -> None:
+        """Note attributes the XSD does not declare on ``el`` (``xsi:*`` is allowed)."""
         for name in el.attrib:
             if name not in attrs and not name.startswith(XSI):
                 self.notes.append(f"{self.where(el)}: dropped attribute {name}")
-        return out
 
     def first(self, kids: dict, name: str) -> etree._Element | None:
         """The only allowed ``name`` child (maxOccurs=1); extra copies go to ``notes``."""
@@ -107,7 +151,22 @@ class _Parser:
         return found
 
     def text(self, el: etree._Element) -> str:
-        return el.text or ""
+        """The text of a text-only element, with undeclared attributes and children noted.
+
+        Text after a processing instruction (or comment) is part of the value; a child
+        element is not allowed in a simple-typed element and is dropped with a note,
+        the text around it is kept.
+        """
+        self.check_attrs(el, _LEAF_ATTRS.get(etree.QName(el).localname, ()))
+        parts = [el.text or ""]
+        for child in el:
+            if isinstance(child.tag, str):
+                self.notes.append(
+                    f"{self.where(child)}: dropped element {etree.QName(child).localname}: "
+                    f"{etree.QName(el).localname} has text content only"
+                )
+            parts.append(child.tail or "")
+        return "".join(parts)
 
     def opt_text(self, kids: dict, name: str) -> str | None:
         el = self.first(kids, name)
@@ -117,37 +176,49 @@ class _Parser:
         return self.text(self.one(kids, name, parent))
 
     def date(self, el: etree._Element) -> date:
+        raw = self.text(el).strip()
         try:
-            return date.fromisoformat(self.text(el).strip())
+            if not _DATE.fullmatch(raw):
+                raise ValueError(raw)
+            return date.fromisoformat(raw)
         except ValueError:
-            raise ParseError(f"{self.where(el)}: '{el.text}' is not a date (YYYY-MM-DD)") from None
+            raise ParseError(f"{self.where(el)}: '{raw}' is not a date (YYYY-MM-DD)") from None
 
     def decimal(self, el: etree._Element) -> Decimal:
+        raw = self.text(el).strip()
+        if not _DECIMAL.fullmatch(raw):
+            raise ParseError(
+                f"{self.where(el)}: '{raw}' is not an xsd:decimal number "
+                "(digits with an optional sign and '.', no exponent)"
+            )
         try:
-            value = Decimal(self.text(el).strip())
-        except InvalidOperation:
-            raise ParseError(f"{self.where(el)}: '{el.text}' is not a decimal number") from None
-        if not value.is_finite():
-            raise ParseError(f"{self.where(el)}: '{el.text}' is not a finite number")
+            value = Decimal(raw)
+        except InvalidOperation:  # pragma: no cover - excluded by the pattern
+            raise ParseError(f"{self.where(el)}: '{raw}' is not a decimal number") from None
+        if value and value.adjusted() >= MAX_INTEGER_DIGITS:
+            raise ParseError(
+                f"{self.where(el)}: number has more than {MAX_INTEGER_DIGITS} integer digits "
+                "(carfkit limit)"
+            )
         return value
 
     def integer(self, el: etree._Element) -> int:
-        try:
-            return int(self.text(el).strip())
-        except ValueError:
-            raise ParseError(f"{self.where(el)}: '{el.text}' is not an integer") from None
+        raw = self.text(el).strip()
+        if not _INTEGER.fullmatch(raw):
+            raise ParseError(f"{self.where(el)}: '{raw}' is not an integer")
+        return int(raw)
 
     # -- parties -----------------------------------------------------------------
     def tins(self, els: list[etree._Element]) -> list[TIN]:
         out = []
         for el in els:
-            self.children(el, (), ("issuedBy", "unknown"))
+            value = self.text(el)
             unknown = el.get("unknown")
             if unknown is not None and unknown.strip() not in ("true", "false", "1", "0"):
                 raise ParseError(f"{self.where(el)}: unknown='{unknown}' is not a boolean")
             out.append(
                 TIN(
-                    self.text(el),
+                    value,
                     el.get("issuedBy"),
                     None if unknown is None else unknown.strip() in ("true", "1"),
                 )
@@ -155,10 +226,8 @@ class _Parser:
         return out
 
     def idents(self, els: list[etree._Element], with_type: bool) -> list[IdentificationNumber]:
-        attrs = ("issuedBy", "INType") if with_type else ("issuedBy",)
         out = []
         for el in els:
-            self.children(el, (), attrs)
             out.append(
                 IdentificationNumber(
                     self.text(el), el.get("issuedBy"), el.get("INType") if with_type else None
@@ -216,12 +285,6 @@ class _Parser:
             ),
             ("nameType",),
         )
-        for name in ("FirstName", "MiddleName", "NamePrefix", "LastName"):
-            for sub in k[name]:
-                self.children(sub, (), ("xnlNameType",))
-        for name in ("PrecedingTitle", "Title", "GenerationIdentifier", "Suffix", "GeneralSuffix"):
-            for sub in k[name]:
-                self.children(sub, ())
         first = self.one(k, "FirstName", el)
         last = self.one(k, "LastName", el)
         prefix = self.first(k, "NamePrefix")
@@ -277,7 +340,6 @@ class _Parser:
         k = self.children(el, ("ResCountryCode", "TIN", "IN", "IIN", "Name", "Address"))
         names: list[str | OrganisationName] = []
         for n in k["Name"]:
-            self.children(n, (), ("nameType",))
             nt = n.get("nameType")
             names.append(OrganisationName(self.text(n), nt) if nt else self.text(n))
         return Organisation(
@@ -348,7 +410,6 @@ class _Parser:
             ),
         )
         amount = self.one(k, "Amount", el)
-        self.children(amount, (), ("currCode",))
         currency = amount.get("currCode")
         if currency is None:
             raise ParseError(f"{self.where(amount)}: missing currCode attribute")

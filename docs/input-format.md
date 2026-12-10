@@ -92,4 +92,6 @@ element); different categories of the same asset become separate elements.
 message in this layout, with every DocSpec value and the MessageRefId filled in, so
 `carfkit build file.json` reproduces the message. Amounts and units are written as
 strings to keep every digit. Elements outside the layout (`Nationality`,
-`CorrMessageRefId`, which the user guide says not to provide) are reported on stderr.
+`CorrMessageRefId`, which the user guide says not to provide) are reported on stderr,
+and so is anything else `parse_xml` drops (`note:` lines); `new-correction --json`
+prints the same notes.

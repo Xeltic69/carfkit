@@ -31,11 +31,38 @@ S = f"{{{NS_STF}}}"
 
 
 class CorrectionError(ValueError):
-    pass
+    """The prior message or the requested DocRefIds do not allow a correction."""
+
+
+# Same safety settings as validate/parse: no DTD entity expansion, no network access.
+_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)
+
+_INVALID_PRIOR = "; the prior message is not a valid CARF message (run 'carfkit validate' on it)"
+
+
+def _check_prior(root: etree._Element, ctx: Context) -> None:
+    """Raise :class:`CorrectionError` for a prior message the correction cannot be built from."""
+    if root.tag != C + "CARF_OECD":
+        raise CorrectionError(
+            f"root element is {root.tag}, expected CARF_OECD in namespace {NS_CARF}"
+            + _INVALID_PRIOR
+        )
+    for ent in root.iter(etree.Entity):
+        raise CorrectionError(
+            f"entity reference {ent.text} is not supported (carfkit does not expand DTD "
+            "entities); write the text itself"
+        )
+    if ctx.ms is None:
+        raise CorrectionError("MessageSpec is missing" + _INVALID_PRIOR)
+    for name in ("MessageRefId", "MessageTypeIndic", "Timestamp"):
+        if ctx.ms.find(C + name) is None:
+            raise CorrectionError(f"MessageSpec/{name} is missing" + _INVALID_PRIOR)
 
 
 def _set_docspec(el: etree._Element, indic: str, doc_ref_id: str, corr: str | None) -> None:
     ds = el.find(C + "DocSpec")
+    if ds is None:  # only reached for records whose DocRefId was found, i.e. with a DocSpec
+        raise CorrectionError(f"{etree.QName(el).localname} has no DocSpec" + _INVALID_PRIOR)
     for child in list(ds):
         ds.remove(child)
     etree.SubElement(ds, S + "DocTypeIndic").text = indic
@@ -55,11 +82,16 @@ def new_correction(
 ) -> bytes:
     """Return XML bytes of a CARF702 message correcting/deleting ``doc_ref_ids``."""
     if isinstance(prior, bytes):
-        root = etree.fromstring(prior)
+        root = etree.fromstring(prior, _PARSER)
     else:
-        root = etree.parse(str(prior)).getroot()
+        root = etree.parse(str(prior), _PARSER).getroot()
     ctx = Context(root)
+    _check_prior(root, ctx)
     targets = set(doc_ref_ids)
+    if not targets:
+        raise CorrectionError("no DocRefId given")
+    if any(not t.strip() for t in targets):
+        raise CorrectionError("a DocRefId to correct is empty")
     found = {r.doc_ref_id for r in ctx.records} & targets
     missing = targets - found
     if missing:
@@ -95,6 +127,11 @@ def new_correction(
             el = copy.deepcopy(rcasp.element)
             if rcasp_targeted:
                 _set_docspec(el, dele if delete else corr, make_id(), rcasp.doc_ref_id)
+            elif not rcasp.doc_ref_id:
+                raise CorrectionError(
+                    f"the RCASP in CARFBody {i + 1} has no DocSpec/DocRefId, so it cannot be "
+                    "resent with the corrected CryptoUsers" + _INVALID_PRIOR
+                )
             else:
                 _set_docspec(el, resend, rcasp.doc_ref_id, None)
             new_body.append(el)

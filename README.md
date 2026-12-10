@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml/badge.svg)](https://github.com/Xeltic69/carfkit/actions/workflows/ci.yml)
 
-**Status: alpha (v0.3.1).** Python library and CLI to **build and validate OECD
+**Status: alpha (v0.3.2).** Python library and CLI to **build and validate OECD
 Crypto-Asset Reporting Framework (CARF) XML files**, schema version 1.5. CARF is
 the format that Reporting Crypto-Asset Service Providers (RCASPs: exchanges,
 brokers, custodial wallet providers) use to report users and their crypto
@@ -106,7 +106,7 @@ carfkit validate --format github reports/        # GitHub Actions annotations
 carfkit validate --format sarif reports/ > carfkit.sarif   # SARIF 2.1.0 (code scanning)
 ```
 
-CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.1`) and a
+CI and pre-commit: there is a GitHub Action (`uses: Xeltic69/carfkit@v0.3.2`) and a
 pre-commit hook, see [docs/integrations.md](docs/integrations.md).
 
 Example output for HMRC's `valid-carf.xml` test file (GB -> US, schema-valid) in
@@ -133,6 +133,7 @@ valid-carf.xml: INVALID (4 errors, 0 warnings)
 | 1 | validation errors (or warnings with `--strict`); for `build`: the built file is invalid |
 | 2 | usage, input or file errors: missing/unreadable file, malformed JSON/CSV/prior XML, wrong input types (message names the field path) |
 | 3 | the CARF XSD is not available and could not be downloaded |
+| 4 | internal error: a bug in carfkit (please report it; `CARFKIT_DEBUG=1` shows the traceback) |
 
 ## Library usage
 
@@ -239,7 +240,11 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
 - XML -> model parsing (`parse_xml`, `to-json`) covers every element and attribute
   of `CARFXML_v1.5.xsd` except `Nationality` and `CorrMessageRefId` (the user guide
   says not to provide them; they are dropped with a note) and `RelevantTransactions`
-  without a category. Rebuilding writes amounts with two decimals, units with at
+  without a category. In schema-invalid input, undeclared attributes, elements in the
+  wrong namespace and child elements inside text-only elements are dropped with a
+  note; numbers and dates outside the `xsd:decimal`/`xsd:integer`/`xsd:date` lexical
+  forms (e.g. `1.5E2`) are an error. Processing instructions are ignored and the text
+  around them is kept. Rebuilding writes amounts with two decimals, units with at
   most six, and merges `RelevantTransactions` of the same asset and category; it
   needs `MessageRefId`, `City` etc. present (schema-invalid files may not convert).
 - National add-ons (e.g. France DGFiP's stricter XSD, Liechtenstein's
@@ -287,7 +292,7 @@ administrations; carfkit reports them as **errors** with `--context exchange` an
   confirmed these are genuine deviations from the OECD user guide (the files are
   synthetic parser fixtures, not real reports). Since v0.1.1 the identifier findings
   are warnings in the default domestic context and errors with `--context exchange`.
-- **XML -> JSON -> XML round trip (v0.3.0, re-run for v0.3.1):** `to-json` + `build` reproduce the
+- **XML -> JSON -> XML round trip (v0.3.0, re-run for v0.3.2):** `to-json` + `build` reproduce the
   original message exactly (exclusive C14N, whitespace ignored) for 50 of the 57
   golden vectors, the realistic report, and all 15 parseable HMRC CARF test files
   (incl. the 10 MB file); the 7 other vectors differ only where intended (dropped

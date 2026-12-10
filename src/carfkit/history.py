@@ -14,6 +14,9 @@ from lxml import etree
 
 from .rules import CORR, DELETE, NEW, RESEND, Context
 
+# Same safety settings as validate/parse: no DTD entity expansion, no network access.
+_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True)
+
 
 @dataclass
 class HistRecord:
@@ -34,7 +37,7 @@ class History:
     def from_files(cls, paths: list[Path]) -> History:
         hist = cls()
         for p in paths:
-            hist.add(etree.parse(str(p)).getroot())
+            hist.add(etree.parse(str(p), _PARSER).getroot())
         return hist
 
     def _key(self, doc_ref_id: str) -> str:

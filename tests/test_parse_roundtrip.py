@@ -129,7 +129,7 @@ def test_parse_errors_name_the_xpath():
         parse_xml(etree.tostring(bad))
     bad = copy.deepcopy(root)
     bad.find(f".//{C}Amount").text = "NaN"
-    with pytest.raises(ParseError, match="Amount: 'NaN' is not a finite number"):
+    with pytest.raises(ParseError, match="Amount: 'NaN' is not an xsd:decimal number"):
         parse_xml(etree.tostring(bad))
     with pytest.raises(ParseError, match="root element is not CARF_OECD"):
         parse_xml(b"<html/>")

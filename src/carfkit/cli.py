@@ -18,6 +18,7 @@ from .export import message_to_dict, write_transactions_csv
 from .formats import to_github_annotations, to_sarif
 from .history import History
 from .inputs import InputError, load_input
+from .models import CARFMessage
 from .parse import ParseError, parse_xml
 from .rules import RULES
 from .schema import (
@@ -30,6 +31,7 @@ from .schema import (
 )
 from .validate import Report, validate
 
+ISSUES_URL = "https://github.com/Xeltic69/carfkit/issues"
 DISCLAIMER = "carfkit is not tax or legal advice; national authorities may add rules."
 
 
@@ -176,12 +178,18 @@ def _write_json(msg, output: str, transactions: str | None) -> None:
             fh.write(text + "\n")
 
 
-def _cmd_to_json(args: argparse.Namespace) -> int:
-    _require_files([args.input])
+def _parse_with_notes(source: str | bytes) -> CARFMessage:
+    """parse_xml() that prints content the model does not carry as ``note:`` lines."""
     notes: list[str] = []
-    msg = parse_xml(args.input, notes)
+    msg = parse_xml(source, notes)
     for note in notes:
         print(f"note: {note}", file=sys.stderr)
+    return msg
+
+
+def _cmd_to_json(args: argparse.Namespace) -> int:
+    _require_files([args.input])
+    msg = _parse_with_notes(args.input)
     _write_json(msg, args.output, args.transactions)
     if args.output != "-":
         print(f"wrote {args.output}; rebuild with: carfkit build {args.output}", file=sys.stderr)
@@ -192,7 +200,7 @@ def _cmd_correction(args: argparse.Namespace) -> int:
     _require_files([args.prior])
     xml = new_correction(args.prior, args.doc_ref_id, delete=args.delete)
     if args.json:
-        _write_json(parse_xml(xml), args.output, None)
+        _write_json(_parse_with_notes(xml), args.output, None)
         if args.output != "-":
             print(f"wrote {args.output}: edit it, then carfkit build it", file=sys.stderr)
         return 0
@@ -260,7 +268,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="carfkit",
         description="Build and validate OECD CARF (DAC8) XML v1.5 files. " + DISCLAIMER,
         epilog="exit codes: 0 = OK (valid), 1 = validation errors (or warnings with --strict), "
-        "2 = usage, input or file errors, 3 = CARF XSD not available",
+        "2 = usage, input or file errors, 3 = CARF XSD not available, "
+        "4 = internal error (a bug in carfkit; please report it)",
     )
     p.add_argument("--version", action="version", version=f"carfkit {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
@@ -380,6 +389,19 @@ def main(argv: list[str] | None = None) -> int:
         where = f"{exc.filename}: " if exc.filename else ""
         print(f"error: {where}{exc.strerror or exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+    except Exception as exc:  # last resort, so a crash never looks like exit 1
+        if os.environ.get("CARFKIT_DEBUG"):
+            raise
+        print(
+            f"internal error: {type(exc).__name__}: {exc}\n"
+            f"This is a bug in carfkit {__version__}. Please report it with the command and, "
+            f"if possible, a minimal input: {ISSUES_URL} (set CARFKIT_DEBUG=1 for the traceback)",
+            file=sys.stderr,
+        )
+        return 4
 
 
 if __name__ == "__main__":  # pragma: no cover

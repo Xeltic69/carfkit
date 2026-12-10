@@ -17,6 +17,7 @@ exchange_type,transfer_type,alt_valuation``.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 from collections.abc import Callable
@@ -27,6 +28,7 @@ from typing import Any
 
 from .models import (
     CATEGORIES,
+    MAX_INTEGER_DIGITS,
     RCASP,
     TIN,
     Address,
@@ -64,6 +66,31 @@ CSV_COLUMNS = (
 
 class InputError(ValueError):
     """Invalid input; the message starts with the JSON path or CSV location."""
+
+
+#: Anything outside the XML 1.0 ``Char`` production (W3C XML 1.0 Fifth Edition,
+#: section 2.2): NUL and other C0 controls except tab/LF/CR, lone surrogates,
+#: U+FFFE and U+FFFF. Such text cannot be written to an XML document at all.
+_NON_XML_CHAR = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
+def check_xml_chars(value: Any, path: str) -> None:
+    """Raise :class:`InputError` for the first string (at any depth) XML 1.0 cannot carry."""
+    stack = [(value, path)]
+    while stack:
+        v, p = stack.pop()
+        if isinstance(v, str):
+            m = _NON_XML_CHAR.search(v)
+            if m:
+                raise InputError(
+                    f"{p}: character U+{ord(m.group()):04X} at position {m.start()} cannot "
+                    "be written to XML (XML 1.0 allows no NUL, no control characters other "
+                    "than tab/newline/carriage return, no lone surrogates)"
+                )
+        elif isinstance(v, dict):
+            stack.extend((x, f"{p}.{k}") for k, x in reversed(list(v.items())))
+        elif isinstance(v, list):
+            stack.extend((x, f"{p}[{i}]") for i, x in reversed(list(enumerate(v))))
 
 
 def _type(v: Any) -> str:
@@ -131,6 +158,11 @@ def _decimal(d: dict, key: str, path: str) -> Decimal:
         raise InputError(f"{path}.{key}: '{v}' is not a number") from None
     if not result.is_finite():
         raise InputError(f"{path}.{key}: '{v}' is not a finite number")
+    if result and result.adjusted() >= MAX_INTEGER_DIGITS:
+        raise InputError(
+            f"{path}.{key}: number has more than {MAX_INTEGER_DIGITS} integer digits "
+            "(carfkit limit)"
+        )
     return result
 
 
@@ -315,14 +347,25 @@ def _transaction(v: Any, where: str) -> Transaction:
 
 
 def read_transactions_csv(path: str | Path) -> list[dict]:
-    with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        missing = {"user_ref", "crypto_asset", "category", "amount", "currency", "units"} - set(
-            reader.fieldnames or []
-        )
+    """Read the transactions CSV (UTF-8, optional BOM). Raises InputError or OSError."""
+    raw = Path(path).read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        line = raw[: exc.start].count(b"\n") + 1
+        raise InputError(
+            f"{path}: line {line}: byte 0x{raw[exc.start]:02X} is not UTF-8; save the file "
+            "as UTF-8 (in Excel: 'CSV UTF-8')"
+        ) from None
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    try:
+        missing = {"user_ref", "crypto_asset", "category", "amount", "currency", "units"}
+        missing -= set(reader.fieldnames or [])
         if missing:
             raise InputError(f"{path}: missing CSV columns {sorted(missing)}")
         return [dict(row) for row in reader]
+    except csv.Error as exc:
+        raise InputError(f"{path}: line {reader.line_num}: {exc}") from None
 
 
 def _array(d: dict, key: str, path: str) -> list[tuple[Any, str]]:
@@ -362,6 +405,7 @@ def message_from_dict(
     Raises :class:`InputError` with the JSON path of the first problem.
     """
     data = _obj(data, "$")
+    check_xml_chars(data, "$")
     m = _obj(data.get("message"), "$.message")
     tc = _str(m, "transmitting_country", "$.message", required=True)
     rc = _str(m, "receiving_country", "$.message", required=True)
@@ -426,6 +470,7 @@ def message_from_dict(
         bodies = [_body(data, "$", docspec, by_ref, explicit)]
     if transactions_csv:
         for k, row in enumerate(read_transactions_csv(transactions_csv), start=2):
+            check_xml_chars(row, f"{transactions_csv}:{k}")
             user = by_ref.get(row["user_ref"])
             if user is None:
                 raise InputError(f"{transactions_csv}:{k}: unknown user_ref '{row['user_ref']}'")
@@ -495,10 +540,23 @@ def _body(
 
 
 def load_input(path: str | Path, *, transactions_csv: str | Path | None = None) -> CARFMessage:
-    """Load the JSON input file. Raises InputError (bad content) or OSError (file access)."""
-    with open(path, encoding="utf-8") as fh:
-        try:
-            data = json.load(fh)
-        except json.JSONDecodeError as exc:
-            raise InputError(f"{path}: invalid JSON: {exc}") from None
+    """Load the JSON input file. Raises InputError (bad content) or OSError (file access).
+
+    The file must be UTF-8 (RFC 8259, section 8.1); a byte order mark and UTF-16/32
+    with a BOM (as written by Windows PowerShell 5 ``>``) are accepted too.
+    """
+    raw = Path(path).read_bytes()
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path}: invalid JSON: {exc}") from None
+    except UnicodeDecodeError as exc:
+        raise InputError(
+            f"{path}: byte 0x{exc.object[exc.start]:02X} at offset {exc.start} is not "
+            f"{exc.encoding.upper()}; save the file as UTF-8 (RFC 8259, section 8.1)"
+        ) from None
+    except RecursionError:
+        raise InputError(f"{path}: invalid JSON: arrays/objects nested too deeply") from None
+    except ValueError as exc:  # e.g. an integer literal longer than Python's digit limit
+        raise InputError(f"{path}: invalid JSON: {exc}") from None
     return message_from_dict(data, transactions_csv=transactions_csv)

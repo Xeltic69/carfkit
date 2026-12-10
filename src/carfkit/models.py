@@ -14,6 +14,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Union
 
+#: Implementation limit (not from the CARF schema, whose xsd:decimal amounts have no
+#: totalDigits): numbers with more integer digits are rejected as implausible, so a
+#: value such as ``1e999999999`` cannot make the builder write a huge string.
+MAX_INTEGER_DIGITS = 100
+
 NS_CARF = "urn:oecd:ties:carf:v1"
 NS_STF = "urn:oecd:ties:carfstf:v5"
 NS_ISO = "urn:oecd:ties:isocarftypes:v1"
