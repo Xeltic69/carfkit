@@ -148,6 +148,20 @@ class PersonName:
     suffixes: list[str] = field(default_factory=list)
     general_suffix: str | None = None
     name_type: str | None = None  # OECD201..OECD208
+    #: Free-text ``xnlNameType`` attributes of FirstName, LastName and NamePrefix.
+    first_name_type: str | None = None
+    last_name_type: str | None = None
+    name_prefix_type: str | None = None
+    #: ``xnlNameType`` per MiddleName, parallel to ``middle_names`` (None = no attribute).
+    middle_name_types: list[str | None] = field(default_factory=list)
+
+
+@dataclass
+class OrganisationName:
+    """Organisation ``Name`` with its optional ``nameType`` (OECD201..OECD208)."""
+
+    value: str
+    name_type: str | None = None
 
 
 @dataclass
@@ -177,7 +191,7 @@ class Organisation:
 
     res_country_codes: list[str]
     tins: list[TIN]
-    names: list[str]
+    names: list[str | OrganisationName]
     addresses: list[Address]
     ins: list[IdentificationNumber] = field(default_factory=list)
     iins: list[IdentificationNumber] = field(default_factory=list)

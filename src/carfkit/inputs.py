@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import json
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -37,6 +38,7 @@ from .models import (
     IdentificationNumber,
     MessageSpec,
     Organisation,
+    OrganisationName,
     Party,
     Person,
     PersonName,
@@ -204,15 +206,42 @@ def _address(v: Any, path: str) -> Address:
 
 
 def _name(v: Any, path: str) -> PersonName:
-    return PersonName(
-        **_kwargs(
-            v,
-            path,
-            ("first_name", "last_name"),
-            ("preceding_title", "name_prefix", "general_suffix", "name_type"),
-            ("middle_names", "titles", "generation_identifiers", "suffixes"),
-        )
+    d = dict(_obj(v, path))
+    types_raw = d.pop("middle_name_types", None)
+    kwargs = _kwargs(
+        d,
+        path,
+        ("first_name", "last_name"),
+        (
+            "preceding_title",
+            "name_prefix",
+            "general_suffix",
+            "name_type",
+            "first_name_type",
+            "last_name_type",
+            "name_prefix_type",
+        ),
+        ("middle_names", "titles", "generation_identifiers", "suffixes"),
     )
+    if types_raw is not None:
+        if not isinstance(types_raw, list):
+            raise InputError(f"{path}.middle_name_types: expected an array, got {_type(types_raw)}")
+        for i, t in enumerate(types_raw):
+            if t is not None and not isinstance(t, str):
+                raise InputError(
+                    f"{path}.middle_name_types[{i}]: expected a string or null, got {_type(t)}"
+                )
+        if len(types_raw) > len(kwargs.get("middle_names", [])):
+            raise InputError(f"{path}.middle_name_types: more entries than middle_names")
+        kwargs["middle_name_types"] = list(types_raw)
+    return PersonName(**kwargs)
+
+
+def _org_name(v: Any, path: str) -> str | OrganisationName:
+    if isinstance(v, str):
+        return v
+    d = _kwargs(v, path, ("value",), ("name_type",))
+    return OrganisationName(d["value"], d.get("name_type"))
 
 
 def _person(v: Any, path: str) -> Person:
@@ -251,7 +280,7 @@ def _organisation(v: Any, path: str) -> Organisation:
     return Organisation(
         res_country_codes=_strs(d, "res_country_codes", "res_country_code", path),
         tins=[_tin(t, p) for t, p in _items(d, "tins", "tin", path)],
-        names=_strs(d, "names", "name", path),
+        names=[_org_name(n, p) for n, p in _items(d, "names", "name", path)],
         addresses=[_address(a, p) for a, p in _items(d, "addresses", "address", path)],
         ins=[_ident(i, p) for i, p in _items(d, "ins", "in", path)],
         iins=[_ident(i, p) for i, p in _items(d, "iins", "iin", path)],
@@ -320,7 +349,12 @@ def message_from_dict(
     default_indic = "OECD11" if m.get("test") is True else "OECD1"
     ts_text = _str(m, "timestamp", "$.message")
     try:
-        ts = datetime.fromisoformat(ts_text) if ts_text else (now or datetime.now())
+        # Python 3.10's fromisoformat does not accept a trailing "Z" (UTC).
+        ts = (
+            datetime.fromisoformat(ts_text[:-1] + "+00:00" if ts_text.endswith("Z") else ts_text)
+            if ts_text
+            else (now or datetime.now())
+        )
     except ValueError:
         raise InputError(f"$.message.timestamp: '{ts_text}' is not an ISO date-time") from None
     spec = MessageSpec(
@@ -343,25 +377,60 @@ def message_from_dict(
             _str(d, "corr_doc_ref_id", path),
         )
 
-    if data.get("rcasp") is None:  # international nil report (CARF703) without CARFBody
-        return CARFMessage(spec, [])
-    r = _obj(data["rcasp"], "$.rcasp")
+    by_ref: dict[str, CryptoUser] = {}
+    explicit: set[str] = set()
+    if data.get("bodies") is not None:
+        if data.get("rcasp") is not None or data.get("users") is not None:
+            raise InputError("$: use either 'bodies' or 'rcasp'/'users', not both")
+        bodies = [
+            _body(_obj(bv, where), where, docspec, by_ref, explicit)
+            for bv, where in _array(data, "bodies", "$")
+        ]
+    elif data.get("rcasp") is None:  # international nil report (CARF703) without CARFBody
+        if data.get("users"):
+            raise InputError("$.users: users need an 'rcasp'")
+        bodies = []
+    else:
+        bodies = [_body(data, "$", docspec, by_ref, explicit)]
+    if transactions_csv:
+        for k, row in enumerate(read_transactions_csv(transactions_csv), start=2):
+            user = by_ref.get(row["user_ref"])
+            if user is None:
+                raise InputError(f"{transactions_csv}:{k}: unknown user_ref '{row['user_ref']}'")
+            user.transactions.append(_transaction(row, f"{transactions_csv}:{k}"))
+    version: str | None = "1.5"
+    if "version" in m:  # null = no version attribute on CARF_OECD
+        version = m["version"]
+        if version is not None and not isinstance(version, str):
+            raise InputError(f"$.message.version: expected a string or null, got {_type(version)}")
+    return CARFMessage(spec, bodies, version=version)
+
+
+def _body(
+    data: dict,
+    path: str,
+    docspec: Callable[[dict, str], DocSpec],
+    by_ref: dict[str, CryptoUser],
+    explicit: set[str],
+) -> CARFBody:
+    """One CARFBody: ``rcasp`` + ``users`` of ``data`` (top level or a ``bodies[]`` item)."""
+    where_r = "$.rcasp" if path == "$" else f"{path}.rcasp"
+    r = _obj(data.get("rcasp"), where_r)
     on = r.get("other_nexus")
     if on is not None:
-        on = _obj(on, "$.rcasp.other_nexus")
+        on = _obj(on, f"{where_r}.other_nexus")
         on = (
-            _str(on, "nexus", "$.rcasp.other_nexus", required=True),
-            _str(on, "res_country_code", "$.rcasp.other_nexus", required=True),
+            _str(on, "nexus", f"{where_r}.other_nexus", required=True),
+            _str(on, "res_country_code", f"{where_r}.other_nexus", required=True),
         )
     rcasp = RCASP(
-        party=_party(r, "$.rcasp"),
-        doc_spec=docspec(r, "$.rcasp"),
-        nexus=_str(r, "nexus", "$.rcasp"),
+        party=_party(r, where_r),
+        doc_spec=docspec(r, where_r),
+        nexus=_str(r, "nexus", where_r),
         other_nexus=on,
     )
     users: list[CryptoUser] = []
-    by_ref: dict[str, CryptoUser] = {}
-    for i, (uv, where) in enumerate(_array(data, "users", "$")):
+    for i, (uv, where) in enumerate(_array(data, "users", path)):
         u = _obj(uv, where)
         cps = []
         for cv, cpath in _array(u, "controlling_persons", where):
@@ -377,17 +446,18 @@ def message_from_dict(
             controlling_persons=cps,
         )
         users.append(user)
-        ref = u.get("ref", i)
+        ref = u.get("ref")
+        if ref is None:
+            if path == "$":  # top-level users without ref: the array index (as before)
+                by_ref.setdefault(str(i), user)
+            continue
         if isinstance(ref, (dict, list, bool)):
             raise InputError(f"{where}.ref: expected a string, got {_type(ref)}")
+        if str(ref) in explicit:
+            raise InputError(f"{where}.ref: duplicate ref '{ref}'")
+        explicit.add(str(ref))
         by_ref[str(ref)] = user
-    if transactions_csv:
-        for k, row in enumerate(read_transactions_csv(transactions_csv), start=2):
-            user = by_ref.get(row["user_ref"])
-            if user is None:
-                raise InputError(f"{transactions_csv}:{k}: unknown user_ref '{row['user_ref']}'")
-            user.transactions.append(_transaction(row, f"{transactions_csv}:{k}"))
-    return CARFMessage(spec, [CARFBody(rcasp, users)])
+    return CARFBody(rcasp, users)
 
 
 def load_input(path: str | Path, *, transactions_csv: str | Path | None = None) -> CARFMessage:

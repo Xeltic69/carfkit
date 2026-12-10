@@ -18,6 +18,7 @@ from .models import (
     IdentificationNumber,
     MessageSpec,
     Organisation,
+    OrganisationName,
     Party,
     Person,
     PersonName,
@@ -99,11 +100,13 @@ def _name(parent: etree._Element, name: PersonName) -> None:
     _opt(el, "PrecedingTitle", name.preceding_title)
     for t in name.titles:
         _c(el, "Title", t)
-    _c(el, "FirstName", name.first_name)
-    for m in name.middle_names:
-        _c(el, "MiddleName", m)
-    _opt(el, "NamePrefix", name.name_prefix)
-    _c(el, "LastName", name.last_name)
+    _c(el, "FirstName", name.first_name, xnlNameType=name.first_name_type or "")
+    types = name.middle_name_types
+    for i, m in enumerate(name.middle_names):
+        _c(el, "MiddleName", m, xnlNameType=(types[i] if i < len(types) else None) or "")
+    if name.name_prefix:
+        _c(el, "NamePrefix", name.name_prefix, xnlNameType=name.name_prefix_type or "")
+    _c(el, "LastName", name.last_name, xnlNameType=name.last_name_type or "")
     for g in name.generation_identifiers:
         _c(el, "GenerationIdentifier", g)
     for s in name.suffixes:
@@ -142,7 +145,10 @@ def _organisation(parent: etree._Element, tag: str, o: Organisation) -> None:
     _ins(el, "IN", o.ins)
     _ins(el, "IIN", o.iins)
     for n in o.names:
-        _c(el, "Name", n)
+        if isinstance(n, OrganisationName):
+            _c(el, "Name", n.value, nameType=n.name_type or "")
+        else:
+            _c(el, "Name", n)
     for a in o.addresses:
         _address(el, a)
 
