@@ -363,7 +363,12 @@ def read_transactions_csv(path: str | Path) -> list[dict]:
         missing -= set(reader.fieldnames or [])
         if missing:
             raise InputError(f"{path}: missing CSV columns {sorted(missing)}")
-        return [dict(row) for row in reader]
+        rows = []
+        for row in reader:
+            # Python >= 3.11 csv accepts NUL; check every row on every version.
+            check_xml_chars(dict(row), f"{path}:{reader.line_num}")
+            rows.append(dict(row))
+        return rows
     except csv.Error as exc:
         raise InputError(f"{path}: line {reader.line_num}: {exc}") from None
 
@@ -470,7 +475,6 @@ def message_from_dict(
         bodies = [_body(data, "$", docspec, by_ref, explicit)]
     if transactions_csv:
         for k, row in enumerate(read_transactions_csv(transactions_csv), start=2):
-            check_xml_chars(row, f"{transactions_csv}:{k}")
             user = by_ref.get(row["user_ref"])
             if user is None:
                 raise InputError(f"{transactions_csv}:{k}: unknown user_ref '{row['user_ref']}'")
