@@ -1,0 +1,221 @@
+"""Command line interface: ``carfkit validate | build | new-correction | schema | rules``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .builder import to_xml
+from .correction import CorrectionError, new_correction
+from .history import History
+from .inputs import InputError, load_input
+from .rules import RULES
+from .schema import (
+    OFFICIAL_PAGE_URL,
+    SchemaError,
+    default_schema_dir,
+    fetch_schema,
+    install_from_path,
+    verify_dir,
+)
+from .validate import Report, validate
+
+DISCLAIMER = "carfkit is not tax or legal advice; national authorities may add rules."
+
+
+def _print_report(report: Report, out) -> None:
+    status = "VALID" if report.ok else "INVALID"
+    print(
+        f"{report.source}: {status} ({len(report.errors)} errors, {len(report.warnings)} warnings)",
+        file=out,
+    )
+    for f in report.findings:
+        loc = f.path or ""
+        if f.line:
+            loc += f" (line {f.line})"
+        code = f" [OECD {f.oecd_code}]" if f.oecd_code else ""
+        print(f"  {f.severity.upper():7} {f.rule_id}{code} {loc}", file=out)
+        print(f"          {f.message}", file=out)
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    history = History.from_files([Path(p) for p in args.prior]) if args.prior else None
+    reports = [
+        validate(
+            Path(f),
+            context=args.context,
+            environment=args.env,
+            history=history,
+            xsd=not args.no_xsd,
+            schema_dir=args.schema_dir,
+        )
+        for f in args.files
+    ]
+    if args.json:
+        payload = [r.to_dict() for r in reports]
+        print(json.dumps(payload[0] if len(payload) == 1 else payload, indent=2))
+    else:
+        for r in reports:
+            _print_report(r, sys.stdout)
+    failed = any(not r.ok or (args.strict and r.warnings) for r in reports)
+    return 1 if failed else 0
+
+
+def _cmd_build(args: argparse.Namespace) -> int:
+    try:
+        msg = load_input(args.input, transactions_csv=args.transactions)
+    except (InputError, KeyError, ValueError) as exc:
+        print(f"error: invalid input: {exc}", file=sys.stderr)
+        return 2
+    xml = to_xml(msg)
+    if args.output == "-":
+        sys.stdout.buffer.write(xml)
+    else:
+        Path(args.output).write_bytes(xml)
+    if args.no_validate:
+        return 0
+    report = validate(xml, context=args.context, xsd=True, schema_dir=args.schema_dir)
+    report.source = args.output
+    _print_report(report, sys.stderr)
+    return 0 if report.ok else 1
+
+
+def _cmd_correction(args: argparse.Namespace) -> int:
+    try:
+        xml = new_correction(args.prior, args.doc_ref_id, delete=args.delete)
+    except CorrectionError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.output == "-":
+        sys.stdout.buffer.write(xml)
+    else:
+        Path(args.output).write_bytes(xml)
+        action = (
+            "deletion" if args.delete else "correction (edit the copied records before sending)"
+        )
+        print(f"wrote {args.output}: {action}", file=sys.stderr)
+    return 0
+
+
+def _cmd_schema(args: argparse.Namespace) -> int:
+    target = Path(args.schema_dir) if args.schema_dir else default_schema_dir()
+    try:
+        if args.action == "fetch":
+            path = fetch_schema(target, use_mirrors=not args.official_only)
+            print(f"CARF XML Schema v1.5 verified and stored in {path}")
+        elif args.action == "install":
+            if not args.path:
+                print("error: schema install needs a ZIP file or directory", file=sys.stderr)
+                return 2
+            path = install_from_path(Path(args.path), target)
+            print(f"CARF XML Schema v1.5 verified and stored in {path}")
+        else:
+            problems = verify_dir(target)
+            print(f"schema dir: {target}")
+            print(
+                "status: OK (SHA-256 verified)"
+                if not problems
+                else "status: " + "; ".join(problems)
+            )
+            print(f"official source: {OFFICIAL_PAGE_URL}")
+            return 1 if problems else 0
+    except SchemaError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_rules(args: argparse.Namespace) -> int:
+    rows = [r.__dict__ for r, _ in RULES]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    for r, _ in RULES:
+        flags = []
+        if r.oecd_code:
+            flags.append(f"OECD {r.oecd_code}")
+        if r.scope != "all":
+            flags.append(f"{r.scope} only")
+        if r.needs_history:
+            flags.append("needs --prior")
+        extra = f" ({', '.join(flags)})" if flags else ""
+        print(f"{r.id} [{r.severity}]{extra}: {r.title}\n    ref: {r.reference}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="carfkit",
+        description="Build and validate OECD CARF (DAC8) XML v1.5 files. " + DISCLAIMER,
+    )
+    p.add_argument("--version", action="version", version=f"carfkit {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    v = sub.add_parser("validate", help="validate CARF XML files (XSD + business rules)")
+    v.add_argument("files", nargs="+", help="CARF XML file(s)")
+    v.add_argument("--json", action="store_true", help="machine-readable JSON output")
+    v.add_argument(
+        "--context",
+        choices=("domestic", "exchange"),
+        default="domestic",
+        help="domestic = RCASP report to its tax administration (default); "
+        "exchange = competent-authority exchange (adds data-sorting rules)",
+    )
+    v.add_argument("--env", choices=("production", "test"), help="check OECD10-13 test codes")
+    v.add_argument(
+        "--prior",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="earlier message(s), oldest first; enables cross-message correction rules",
+    )
+    v.add_argument("--no-xsd", action="store_true", help="skip XSD validation")
+    v.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
+    v.add_argument("--schema-dir", help="directory with the verified CARF XSD files")
+    v.set_defaults(func=_cmd_validate)
+
+    b = sub.add_parser("build", help="build CARF XML from the JSON (+CSV) input layout")
+    b.add_argument("input", help="input JSON file (see docs/input-format.md)")
+    b.add_argument("-o", "--output", required=True, help="output XML file or - for stdout")
+    b.add_argument("--transactions", help="optional transactions CSV")
+    b.add_argument("--context", choices=("domestic", "exchange"), default="domestic")
+    b.add_argument("--no-validate", action="store_true", help="do not validate the result")
+    b.add_argument("--schema-dir", help="directory with the verified CARF XSD files")
+    b.set_defaults(func=_cmd_build)
+
+    c = sub.add_parser(
+        "new-correction", help="create a CARF702 correction/deletion of records in a prior message"
+    )
+    c.add_argument("prior", help="latest message that contains the records")
+    c.add_argument("--doc-ref-id", action="append", required=True, help="DocRefId to correct")
+    c.add_argument("--delete", action="store_true", help="delete (OECD3) instead of correct")
+    c.add_argument("-o", "--output", required=True, help="output XML file or - for stdout")
+    c.set_defaults(func=_cmd_correction)
+
+    s = sub.add_parser("schema", help="download/install/check the official CARF XSD v1.5")
+    s.add_argument("action", choices=("fetch", "install", "info"))
+    s.add_argument("path", nargs="?", help="ZIP or directory for 'install'")
+    s.add_argument("--schema-dir", help="target directory (default: user cache)")
+    s.add_argument("--official-only", action="store_true", help="do not use mirrors")
+    s.set_defaults(func=_cmd_schema)
+
+    r = sub.add_parser("rules", help="list business rules with IDs and references")
+    r.add_argument("--json", action="store_true")
+    r.set_defaults(func=_cmd_rules)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except SchemaError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())
