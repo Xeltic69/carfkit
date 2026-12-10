@@ -1,0 +1,128 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CARF_OECD xmlns="urn:oecd:ties:carf:v1" xmlns:stf="urn:oecd:ties:carfstf:v5" version="1.5">
+  <MessageSpec>
+    <TransmittingCountry>DE</TransmittingCountry>
+    <ReceivingCountry>DE</ReceivingCountry>
+    <MessageType>CARF</MessageType>
+    <MessageRefId>DE2026DEMSG1</MessageRefId>
+    <MessageTypeIndic>CARF701</MessageTypeIndic>
+    <ReportingPeriod>2026-12-31</ReportingPeriod>
+    <Timestamp>2027-03-01T12:00:00</Timestamp>
+  </MessageSpec>
+  <CARFBody>
+    <RCASP>
+      <RCASP_ID>
+        <Entity>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">DE111111111</TIN>
+          <Name>Test RCASP GmbH</Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Teststrasse 1</Street>
+              <PostCode>10115</PostCode>
+              <City>Berlin</City>
+            </AddressFix>
+          </Address>
+        </Entity>
+      </RCASP_ID>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026R1</stf:DocRefId>
+      </DocSpec>
+    </RCASP>
+    <CryptoUsers>
+      <UserID>
+        <Individual>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">11111111111</TIN>
+          <Name>
+            <FirstName>Erika</FirstName>
+            <LastName>Muster</LastName>
+          </Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Teststreet 1</Street>
+              <PostCode>12345</PostCode>
+              <City>Testcity</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1980-02-03</BirthDate>
+          </BirthInfo>
+        </Individual>
+      </UserID>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatIn>
+          <NumberofTransactions>2</NumberofTransactions>
+          <Amount currCode="EUR">1000.00</Amount>
+          <NumberofUnits>0.02</NumberofUnits>
+        </CryptoFiatIn>
+      </RelevantTransactions>
+      <RelevantTransactions>
+        <CryptoAsset>Bitcoin</CryptoAsset>
+        <CryptoFiatOut>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">500.00</Amount>
+          <NumberofUnits>0.01</NumberofUnits>
+        </CryptoFiatOut>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026U1</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+    <CryptoUsers>
+      <UserID>
+        <Entity>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">ENT222</TIN>
+          <Name>Test Holding</Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <City>Testcity</City>
+            </AddressFix>
+          </Address>
+        </Entity>
+      </UserID>
+      <ControllingPerson>
+        <Individual>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">33333333333</TIN>
+          <Name>
+            <FirstName>Max</FirstName>
+            <LastName>Muster</LastName>
+          </Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Teststreet 1</Street>
+              <PostCode>12345</PostCode>
+              <City>Testcity</City>
+            </AddressFix>
+          </Address>
+          <BirthInfo>
+            <BirthDate>1970-01-01</BirthDate>
+          </BirthInfo>
+        </Individual>
+        <CtrlgPersonType>CARF801</CtrlgPersonType>
+      </ControllingPerson>
+      <RelevantTransactions>
+        <CryptoAsset>Ether</CryptoAsset>
+        <CryptoTransferIn>
+          <TransferType>CARF502</TransferType>
+          <NumberofTransactions>1</NumberofTransactions>
+          <Amount currCode="EUR">10.00</Amount>
+          <NumberofUnits>0.005</NumberofUnits>
+        </CryptoTransferIn>
+      </RelevantTransactions>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026U2</stf:DocRefId>
+      </DocSpec>
+    </CryptoUsers>
+  </CARFBody>
+</CARF_OECD>

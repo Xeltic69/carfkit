@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CARF_OECD xmlns="urn:oecd:ties:carf:v1" xmlns:stf="urn:oecd:ties:carfstf:v5" version="1.5">
+  <MessageSpec>
+    <TransmittingCountry>DE</TransmittingCountry>
+    <ReceivingCountry>DE</ReceivingCountry>
+    <MessageType>CARF</MessageType>
+    <MessageRefId>DE2026DEMSG1</MessageRefId>
+    <MessageTypeIndic>CARF701</MessageTypeIndic>
+    <ReportingPeriod>2026-12-31</ReportingPeriod>
+    <Timestamp>2027-03-01T12:00:00</Timestamp>
+  </MessageSpec>
+</CARF_OECD>

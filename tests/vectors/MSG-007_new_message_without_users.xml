@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<CARF_OECD xmlns="urn:oecd:ties:carf:v1" xmlns:stf="urn:oecd:ties:carfstf:v5" version="1.5">
+  <MessageSpec>
+    <TransmittingCountry>DE</TransmittingCountry>
+    <ReceivingCountry>DE</ReceivingCountry>
+    <MessageType>CARF</MessageType>
+    <MessageRefId>DE2026DEMSG1</MessageRefId>
+    <MessageTypeIndic>CARF701</MessageTypeIndic>
+    <ReportingPeriod>2026-12-31</ReportingPeriod>
+    <Timestamp>2027-03-01T12:00:00</Timestamp>
+  </MessageSpec>
+  <CARFBody>
+    <RCASP>
+      <RCASP_ID>
+        <Entity>
+          <ResCountryCode>DE</ResCountryCode>
+          <TIN issuedBy="DE">DE111111111</TIN>
+          <Name>Test RCASP GmbH</Name>
+          <Address>
+            <CountryCode>DE</CountryCode>
+            <AddressFix>
+              <Street>Teststrasse 1</Street>
+              <PostCode>10115</PostCode>
+              <City>Berlin</City>
+            </AddressFix>
+          </Address>
+        </Entity>
+      </RCASP_ID>
+      <Nexus>CARF906</Nexus>
+      <DocSpec>
+        <stf:DocTypeIndic>OECD1</stf:DocTypeIndic>
+        <stf:DocRefId>DE2026R1</stf:DocRefId>
+      </DocSpec>
+    </RCASP>
+  </CARFBody>
+</CARF_OECD>

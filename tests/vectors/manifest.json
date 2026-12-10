@@ -1,0 +1,368 @@
+{
+  "vectors": [
+    {
+      "file": "valid_base_domestic.xml",
+      "expected": []
+    },
+    {
+      "file": "valid_base_exchange.xml",
+      "expected": [],
+      "context": "exchange"
+    },
+    {
+      "file": "valid_nil_domestic.xml",
+      "expected": []
+    },
+    {
+      "file": "valid_nil_exchange.xml",
+      "expected": [],
+      "context": "exchange"
+    },
+    {
+      "file": "valid_correction_user.xml",
+      "expected": [],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "valid_delete_rcasp_and_users.xml",
+      "expected": [],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "valid_test_data.xml",
+      "expected": [],
+      "environment": "test"
+    },
+    {
+      "file": "xsd_bad_country.xml",
+      "expected": [
+        "XSD"
+      ]
+    },
+    {
+      "file": "xsd_bad_currency.xml",
+      "expected": [
+        "XSD"
+      ]
+    },
+    {
+      "file": "xsd_two_categories_in_one_relevanttransactions.xml",
+      "expected": [
+        "XSD"
+      ]
+    },
+    {
+      "file": "xsd_missing_city.xml",
+      "expected": [
+        "XSD"
+      ]
+    },
+    {
+      "file": "MSG-001_messagerefid_format.xml",
+      "expected": [
+        "MSG-001"
+      ]
+    },
+    {
+      "file": "MSG-002_messagerefid_reused.xml",
+      "expected": [
+        "MSG-002"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "MSG-003_body_missing.xml",
+      "expected": [
+        "MSG-003"
+      ]
+    },
+    {
+      "file": "MSG-004_nil_with_users.xml",
+      "expected": [
+        "MSG-004"
+      ]
+    },
+    {
+      "file": "MSG-005_reporting_period_not_year_end.xml",
+      "expected": [
+        "MSG-005"
+      ]
+    },
+    {
+      "file": "MSG-006_test_and_production_mixed.xml",
+      "expected": [
+        "MSG-006"
+      ]
+    },
+    {
+      "file": "MSG-006_test_data_in_production.xml",
+      "expected": [
+        "MSG-006"
+      ],
+      "environment": "production"
+    },
+    {
+      "file": "MSG-007_new_message_without_users.xml",
+      "expected": [
+        "MSG-007"
+      ]
+    },
+    {
+      "file": "DOC-001_docrefid_duplicate.xml",
+      "expected": [
+        "DOC-001"
+      ]
+    },
+    {
+      "file": "DOC-002_docrefid_reused.xml",
+      "expected": [
+        "DOC-002"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "DOC-003_docrefid_format.xml",
+      "expected": [
+        "DOC-003"
+      ]
+    },
+    {
+      "file": "DOC-004_corrdocrefid_on_new.xml",
+      "expected": [
+        "DOC-004"
+      ]
+    },
+    {
+      "file": "DOC-005_missing_corrdocrefid.xml",
+      "expected": [
+        "DOC-005"
+      ]
+    },
+    {
+      "file": "DOC-006_corrmessagerefid_in_docspec.xml",
+      "expected": [
+        "DOC-006"
+      ]
+    },
+    {
+      "file": "DOC-007_resend_on_cryptousers.xml",
+      "expected": [
+        "DOC-007",
+        "DOC-009"
+      ]
+    },
+    {
+      "file": "DOC-008_new_message_with_correction.xml",
+      "expected": [
+        "DOC-008"
+      ]
+    },
+    {
+      "file": "DOC-009_resend_rcasp_without_users.xml",
+      "expected": [
+        "DOC-009"
+      ]
+    },
+    {
+      "file": "DOC-010_delete_rcasp_correct_user.xml",
+      "expected": [
+        "DOC-009",
+        "DOC-010"
+      ]
+    },
+    {
+      "file": "DOC-010_delete_rcasp_users_still_live.xml",
+      "expected": [
+        "DOC-010"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "DOC-011_same_record_corrected_twice.xml",
+      "expected": [
+        "DOC-011"
+      ]
+    },
+    {
+      "file": "DOC-012_corrdocrefid_unknown.xml",
+      "expected": [
+        "DOC-012"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "DOC-013_corrdocrefid_superseded.xml",
+      "expected": [
+        "DOC-013"
+      ],
+      "prior": [
+        "valid_base_domestic.xml",
+        "valid_correction_user.xml"
+      ]
+    },
+    {
+      "file": "DOC-014_corrected_record_other_period.xml",
+      "expected": [
+        "DOC-014"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "DOC-015_resend_unknown_docrefid.xml",
+      "expected": [
+        "DOC-015"
+      ],
+      "prior": [
+        "valid_base_domestic.xml"
+      ]
+    },
+    {
+      "file": "PTY-001_unknown_tin_not_notin.xml",
+      "expected": [
+        "PTY-001"
+      ]
+    },
+    {
+      "file": "PTY-002_notin_without_unknown.xml",
+      "expected": [
+        "PTY-002"
+      ]
+    },
+    {
+      "file": "PTY-003_unknown_tin_among_several.xml",
+      "expected": [
+        "PTY-003"
+      ]
+    },
+    {
+      "file": "PTY-004_tin_without_issuedby.xml",
+      "expected": [
+        "PTY-004"
+      ]
+    },
+    {
+      "file": "PTY-005_nationality_present.xml",
+      "expected": [
+        "PTY-005"
+      ]
+    },
+    {
+      "file": "PTY-006_birthdate_before_1900.xml",
+      "expected": [
+        "PTY-006"
+      ]
+    },
+    {
+      "file": "valid_individual_rcasp.xml",
+      "expected": []
+    },
+    {
+      "file": "PTY-007_individual_rcasp_birthdate.xml",
+      "expected": [
+        "PTY-007"
+      ]
+    },
+    {
+      "file": "PTY-008_controlling_person_for_individual.xml",
+      "expected": [
+        "PTY-008"
+      ]
+    },
+    {
+      "file": "PTY-009_individual_not_resident_in_receiving.xml",
+      "expected": [
+        "PTY-009"
+      ],
+      "context": "exchange"
+    },
+    {
+      "file": "PTY-010_entity_and_cp_not_resident_in_receiving.xml",
+      "expected": [
+        "PTY-009",
+        "PTY-010"
+      ],
+      "context": "exchange"
+    },
+    {
+      "file": "PTY-011_rcasp_country_not_transmitting.xml",
+      "expected": [
+        "PTY-011"
+      ]
+    },
+    {
+      "file": "RCP-001_nexus_missing.xml",
+      "expected": [
+        "RCP-001"
+      ]
+    },
+    {
+      "file": "valid_other_nexus.xml",
+      "expected": [],
+      "context": "exchange"
+    },
+    {
+      "file": "RCP-002_other_nexus_country.xml",
+      "expected": [
+        "RCP-002"
+      ],
+      "context": "exchange"
+    },
+    {
+      "file": "RCP-003_other_nexus_stronger.xml",
+      "expected": [
+        "RCP-003"
+      ],
+      "context": "exchange"
+    },
+    {
+      "file": "TRX-001_negative_amount.xml",
+      "expected": [
+        "TRX-001"
+      ]
+    },
+    {
+      "file": "TRX-002_amount_not_two_decimals.xml",
+      "expected": [
+        "TRX-002"
+      ]
+    },
+    {
+      "file": "TRX-003_units_more_than_six_decimals.xml",
+      "expected": [
+        "TRX-003"
+      ]
+    },
+    {
+      "file": "TRX-004_negative_count.xml",
+      "expected": [
+        "TRX-004"
+      ]
+    },
+    {
+      "file": "TRX-005_duplicate_aggregate.xml",
+      "expected": [
+        "TRX-005"
+      ]
+    },
+    {
+      "file": "TRX-006_zero_count_nonzero_amount.xml",
+      "expected": [
+        "TRX-006"
+      ]
+    }
+  ]
+}
