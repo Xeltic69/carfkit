@@ -239,6 +239,21 @@ run only with `--context exchange`. The MessageRefId/DocRefId composition rules
 administrations; carfkit reports them as **errors** with `--context exchange` and as
 **warnings** in the default domestic context.
 
+### Identifier examples
+
+For a message sent from `DE` to `FR` with reporting period `2026-12-31`,
+carfkit expects `DE2026FR` followed by a suffix for `MessageRefId`, and
+`DE2026` followed by a suffix for each `DocRefId`.
+
+| Field | Passes the composition check | Fails the composition check | Rule |
+| --- | --- | --- | --- |
+| `MessageRefId` | `DE2026FRMSG1` | `DE2026DEMSG1` uses the wrong receiving country | `MSG-001` (50008) |
+| `DocRefId` | `DE2026U1` | `FR2026U1` uses the receiving country in place of the sending country | `DOC-003` (80001) |
+
+A prefix alone fails the same rule. A correctly formed ID must still be
+unique where required. See the [rule catalogue](docs/rules.md) for the
+separate reuse checks.
+
 ## Supported specifications
 
 - OECD, *Crypto-Asset Reporting Framework XML Schema: User Guide for Tax
